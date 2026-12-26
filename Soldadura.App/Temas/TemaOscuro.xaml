@@ -46,4 +46,10 @@
     <SolidColorBrush x:Key="PincelCordonDiagrama" Color="#E8924A"/>
     <SolidColorBrush x:Key="PincelTextoDiagrama"  Color="#E6EBF1"/>
 
+    <!-- Lienzos de imagen y 3D: oscuros en ambos temas -->
+    <SolidColorBrush x:Key="PincelFondoLienzo"  Color="#1C222B"/>
+    <SolidColorBrush x:Key="PincelSobreLienzo"  Color="#CC0C1016"/>
+    <SolidColorBrush x:Key="PincelTextoLienzo"  Color="#F2F5F9"/>
+    <SolidColorBrush x:Key="PincelCoronaDiagrama" Color="#B794F4"/>
+
 </ResourceDictionary>

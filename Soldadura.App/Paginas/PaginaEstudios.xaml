@@ -1,0 +1,117 @@
+<UserControl x:Class="Soldadura.App.Paginas.PaginaEstudios"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="24">
+        <!-- Bienvenida -->
+        <Border Style="{StaticResource Tarjeta}" MaxWidth="560" VerticalAlignment="Center" Padding="32"
+                Visibility="{Binding RaizHistorial, Converter={StaticResource OcultoSi}}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource TituloPagina}" Text="Bienvenido a Concéntrica"/>
+                <TextBlock Style="{StaticResource Ayuda}" FontSize="13" Margin="0,8,0,16"
+                           Text="Evalúa el centrado y la penetración de tus soldaduras y te dice cuánto mover el robot."/>
+                <TextBlock Margin="0,4" TextWrapping="Wrap"><Bold>1.</Bold> Prepara: pieza, objetivo y criterios.</TextBlock>
+                <TextBlock Margin="0,4" TextWrapping="Wrap"><Bold>2.</Bold> Mide: escribe o marca cada corte.</TextBlock>
+                <TextBlock Margin="0,4" TextWrapping="Wrap"><Bold>3.</Bold> Revisa: veredicto y ajuste recomendado.</TextBlock>
+                <WrapPanel Margin="0,24,0,0">
+                    <Button Style="{StaticResource BotonPrimario}" Content="Elegir carpeta donde guardar" Command="{Binding ElegirRaizCommand}" Margin="0,0,8,8"/>
+                    <Button Content="Ver un ejemplo" Command="{Binding CargarEjemploCommand}" Margin="0,0,0,8"/>
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Historial -->
+        <DockPanel Visibility="{Binding RaizHistorial, Converter={StaticResource VisibleSi}}">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+                <Button DockPanel.Dock="Right" Style="{StaticResource BotonPrimario}" Command="{Binding NuevoEstudioCommand}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icono}" Text="&#xE710;" Margin="0,0,8,0"/>
+                        <TextBlock Text="Estudio nuevo"/>
+                    </StackPanel>
+                </Button>
+                <TextBlock Style="{StaticResource TituloPagina}" Text="Estudios"/>
+            </DockPanel>
+
+            <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+                <TextBox x:Name="busqueda" Text="{Binding FiltroHistorial, UpdateSourceTrigger=PropertyChanged}" Padding="28,4,6,4"
+                         AutomationProperties.Name="Buscar estudios"/>
+                <TextBlock Style="{StaticResource Icono}" Text="&#xE721;" Margin="10,0,0,0" IsHitTestVisible="False" HorizontalAlignment="Left"
+                           Foreground="{DynamicResource PincelTextoSecundario}"/>
+                <TextBlock Text="Buscar por pieza, puesta, fecha o zona" Margin="30,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                           Foreground="{DynamicResource PincelTextoSecundario}"
+                           Visibility="{Binding FiltroHistorial, Converter={StaticResource OcultoSi}}"/>
+            </Grid>
+
+            <Border DockPanel.Dock="Top" Background="{DynamicResource PincelAvisoSuave}" Padding="12,8" CornerRadius="6" Margin="0,0,0,8"
+                    Visibility="{Binding AvisoHistorial, Converter={StaticResource VisibleSi}}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource Icono}" Text="&#xE7BA;" Foreground="{DynamicResource PincelAviso}" Margin="0,0,8,0"/>
+                    <TextBlock Text="{Binding AvisoHistorial}" TextWrapping="Wrap" MaxWidth="760"/>
+                </StackPanel>
+            </Border>
+
+            <WrapPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                <Button Content="Abrir" Command="{Binding AbrirEstudioCommand}" Margin="0,0,8,0"/>
+                <Button Content="Abrir carpeta" Command="{Binding AbrirCarpetaCommand}" Margin="0,0,8,0" ToolTip="Ver en el Explorador"/>
+                <Button Content="Cambiar carpeta del historial" Command="{Binding ElegirRaizCommand}" Margin="0,0,8,0"/>
+                <Button Content="Actualizar" Command="{Binding RefrescarHistorialCommand}" Margin="0,0,8,0"/>
+                <Button Content="Ver un ejemplo" Style="{StaticResource BotonFantasma}" Command="{Binding CargarEjemploCommand}"/>
+            </WrapPanel>
+
+            <Border Style="{StaticResource Tarjeta}" Padding="0">
+                <DockPanel Grid.IsSharedSizeScope="True">
+                    <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource PincelBorde}" BorderThickness="0,0,0,1" Padding="12,8">
+                        <Grid TextBlock.FontSize="12" TextBlock.Foreground="{DynamicResource PincelTextoSecundario}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="2*"/><ColumnDefinition Width="80"/><ColumnDefinition Width="112"/>
+                                <ColumnDefinition Width="2*"/><ColumnDefinition Width="64"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Pieza"/><TextBlock Grid.Column="1" Text="Puesta"/><TextBlock Grid.Column="2" Text="Fecha"/>
+                            <TextBlock Grid.Column="3" Text="Zona"/><TextBlock Grid.Column="4" Text="Cortes"/>
+                        </Grid>
+                    </Border>
+                    <Grid>
+                        <ListBox x:Name="lista" ItemsSource="{Binding HistorialVista}" SelectedItem="{Binding HistorialSeleccionado}"
+                                 BorderThickness="0" Background="Transparent" Padding="4"
+                                 VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 MouseDoubleClick="OnDobleClic" KeyDown="OnTecla" AutomationProperties.Name="Estudios guardados">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,4">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="2*"/><ColumnDefinition Width="80"/><ColumnDefinition Width="112"/>
+                                            <ColumnDefinition Width="2*"/><ColumnDefinition Width="64"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding IdPieza}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding NumeroPuesta}"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding Fecha, StringFormat=yyyy-MM-dd}"/>
+                                        <TextBlock Grid.Column="3" Text="{Binding ZonaPieza}" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Grid.Column="4" Text="{Binding NumeroMuestras, Mode=OneWay}"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Margin="24"
+                                   Foreground="{DynamicResource PincelTextoSecundario}" IsHitTestVisible="False">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasItems, ElementName=lista}" Value="False">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                            <Setter Property="Text" Value="Todavía no hay estudios guardados aquí (o ninguno coincide con la búsqueda)."/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding CargandoHistorial}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                            <Setter Property="Text" Value="Leyendo el historial…"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+                </DockPanel>
+            </Border>
+        </DockPanel>
+    </Grid>
+</UserControl>

@@ -216,6 +216,7 @@ public partial class MainViewModel
                 M(4, 270, 1.42, 2.20, 2.94)
             ]
         }, null);
+        if (PaginaActual == Pagina.Estudios) PaginaActual = Pagina.Resultados;
         Notificar($"Ejemplo cargado (debería dar {(noPasa ? "NO PASA" : "PASA")}).", NivelMensaje.Info);
     }
 }

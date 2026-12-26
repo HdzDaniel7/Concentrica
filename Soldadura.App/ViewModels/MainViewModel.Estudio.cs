@@ -352,6 +352,7 @@ public partial class MainViewModel
             AjusteYAplicado = e.AjusteAplicado?.Y;
             AjusteZAplicado = e.AjusteAplicado?.Z;
 
+            Visor.ReiniciarMarcas();
             _deshacer.Clear();
             DeshacerMuestrasCommand.NotifyCanExecuteChanged();
             Muestras.Clear();

@@ -67,7 +67,7 @@ public sealed partial class Visor3DViewModel : ObservableObject
 
     // Datos a la espera de construirse: la escena solo se arma si se va a ver (o a exportar).
     private (IReadOnlyList<Muestra> Muestras, ResultadoAnalisis Analisis,
-             GeometriaObjetivo Objetivo, Especificaciones Spec)? _pendiente;
+             GeometriaObjetivo Objetivo, Especificaciones Spec, bool MostrarAjuste)? _pendiente;
     private bool _visible;
 
     /// <summary>La vista informa si está en pantalla.</summary>
@@ -82,9 +82,10 @@ public sealed partial class Visor3DViewModel : ObservableObject
         IReadOnlyList<Muestra> muestras,
         ResultadoAnalisis analisis,
         GeometriaObjetivo objetivo,
-        Especificaciones especificaciones)
+        Especificaciones especificaciones,
+        bool mostrarAjuste = true)
     {
-        _pendiente = (muestras, analisis, objetivo, especificaciones);
+        _pendiente = (muestras, analisis, objetivo, especificaciones, mostrarAjuste);
         if (_visible) ConstruirSiPendiente();
     }
 
@@ -93,14 +94,15 @@ public sealed partial class Visor3DViewModel : ObservableObject
     {
         if (_pendiente is not { } d) return;
         _pendiente = null;
-        Construir(d.Muestras, d.Analisis, d.Objetivo, d.Spec);
+        Construir(d.Muestras, d.Analisis, d.Objetivo, d.Spec, d.MostrarAjuste);
     }
 
     private void Construir(
         IReadOnlyList<Muestra> muestras,
         ResultadoAnalisis analisis,
         GeometriaObjetivo objetivo,
-        Especificaciones especificaciones)
+        Especificaciones especificaciones,
+        bool mostrarAjuste)
     {
         Modelo.Children.Clear();
 
@@ -126,7 +128,7 @@ public sealed partial class Visor3DViewModel : ObservableObject
         AgregarCurvaAjustada(ajuste);
         AgregarBarrasMuestras(muestras, objetivo, especificaciones);
         AgregarCentros(ajuste);
-        AgregarFlechaAjuste(ajuste, recomen);
+        if (mostrarAjuste) AgregarFlechaAjuste(ajuste, recomen);
         // Lo translúcido va al final: si se dibuja antes, tapa los cordones que quedan detrás.
         AgregarPlanosReferencia(RadioRef, objetivo.ProfundidadObjetivo);
 

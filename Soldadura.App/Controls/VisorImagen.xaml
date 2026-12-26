@@ -26,14 +26,6 @@
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="Foreground" Value="{DynamicResource PincelTextoSecundario}"/>
         </Style>
-        <Style TargetType="TextBox">
-            <Setter Property="Background" Value="{DynamicResource PincelFondoControl}"/>
-            <Setter Property="Foreground" Value="{DynamicResource PincelTextoPrimario}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource PincelBorde}"/>
-            <Setter Property="CaretBrush" Value="{DynamicResource PincelTextoPrimario}"/>
-            <Setter Property="Padding" Value="3,2"/>
-        </Style>
-
         <!-- Plantillas propias: la de Windows impone un azul claro al pasar el ratón. -->
         <ControlTemplate x:Key="PlantillaPlana" TargetType="Button">
             <Border x:Name="fondo" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
@@ -52,17 +44,6 @@
                 </Trigger>
             </ControlTemplate.Triggers>
         </ControlTemplate>
-
-        <Style x:Key="BtnPrimario" TargetType="Button">
-            <Setter Property="Background" Value="{DynamicResource PincelPrimario}"/>
-            <Setter Property="Foreground" Value="{DynamicResource PincelSobrePrimario}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource PincelPrimario}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="10,7"/>
-            <Setter Property="FontWeight" Value="Bold"/>
-            <Setter Property="HorizontalContentAlignment" Value="Center"/>
-            <Setter Property="Template" Value="{StaticResource PlantillaPlana}"/>
-        </Style>
 
         <Style x:Key="BtnPaso" TargetType="Button">
             <Setter Property="Background" Value="{DynamicResource PincelFondoControl}"/>
@@ -87,9 +68,9 @@
 
     <Grid Background="{DynamicResource PincelFondoPanel}">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="150"/>
+            <ColumnDefinition Width="140"/>
             <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="270"/>
+            <ColumnDefinition Width="260"/>
         </Grid.ColumnDefinitions>
 
         <!-- Miniaturas (virtualizadas) -->
@@ -122,7 +103,7 @@
                 </ListBox.ItemContainerStyle>
                 <ListBox.ItemTemplate>
                     <DataTemplate>
-                        <StackPanel Width="118">
+                        <StackPanel Width="104">
                             <img:Miniatura Ruta="{Binding}"/>
                             <TextBlock Text="{Binding Converter={StaticResource FileName}}" FontSize="10"
                                        TextTrimming="CharacterEllipsis" ToolTip="{Binding}"
@@ -140,7 +121,7 @@
                 <Button Content="1:1" Click="OnUnoAUno" Margin="4,0,0,0" ToolTip="Tamaño real (rueda del ratón: zoom; arrastrar: mover)."/>
                 <TextBlock x:Name="textoZoom" Style="{StaticResource Etiqueta}" MinWidth="48" Margin="6,0"
                            ToolTip="Zoom actual."/>
-                <ComboBox SelectedItem="{Binding ColorMarca}" Width="104"
+                <ComboBox SelectedItem="{Binding ColorMarca}" Width="112"
                           ItemsSource="{Binding Source={StaticResource ColoresMarca}}"
                           ToolTip="Color de los marcadores de medición sobre la imagen.">
                     <ComboBox.ItemTemplate>
@@ -154,14 +135,14 @@
                         </DataTemplate>
                     </ComboBox.ItemTemplate>
                 </ComboBox>
-                <Button Content="↶ Deshacer" Command="{Binding DeshacerCommand}" Margin="8,0,0,0" ToolTip="Deshacer (Ctrl+Z)"/>
-                <Button Content="↷ Rehacer" Command="{Binding RehacerCommand}" Margin="4,0,0,0" ToolTip="Rehacer (Ctrl+Y)"/>
+                <Button Content="Deshacer" Command="{Binding DeshacerCommand}" Margin="8,0,0,0" ToolTip="Deshacer (Ctrl+Z)"/>
+                <Button Content="Rehacer" Command="{Binding RehacerCommand}" Margin="4,0,0,0" ToolTip="Rehacer (Ctrl+Y)"/>
                 <Button Content="Limpiar" Command="{Binding LimpiarMarcasCommand}" Margin="4,0,0,0"
                         ToolTip="Quita todas las marcas de esta imagen (se puede deshacer con Ctrl+Z)."/>
             </WrapPanel>
 
             <Grid>
-                <Border x:Name="viewport" Background="#222" ClipToBounds="True"
+                <Border x:Name="viewport" Background="{DynamicResource PincelFondoLienzo}" ClipToBounds="True"
                         MouseWheel="OnWheel" MouseLeftButtonDown="OnMouseDown" LostMouseCapture="OnLostCapture"
                         MouseLeftButtonUp="OnMouseUp" MouseMove="OnMouseMove" Cursor="Cross"
                         SizeChanged="OnViewportSizeChanged">
@@ -212,7 +193,7 @@
                         <TextBlock Text="Elige una carpeta de imágenes o selecciona una miniatura."
                                    TextWrapping="Wrap" TextAlignment="Center" Margin="0,0,0,10"
                                    Foreground="{DynamicResource PincelTextoPrimario}"/>
-                        <Button Content="Elegir carpeta…" Command="{Binding ElegirCarpetaCommand}" Style="{StaticResource BtnPrimario}"/>
+                        <Button Content="Elegir carpeta…" Command="{Binding ElegirCarpetaCommand}" Style="{StaticResource BotonPrimario}"/>
                     </StackPanel>
                 </Border>
 
@@ -239,7 +220,22 @@
         </DockPanel>
 
         <!-- Panel derecho: pasos, medidas, muestra y escala -->
-        <ScrollViewer Grid.Column="2" Margin="8,0,0,0" VerticalScrollBarVisibility="Auto" Focusable="False">
+        <DockPanel Grid.Column="2" Margin="8,0,0,0">
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,0,6,0">
+                <DockPanel Margin="0,8,0,4">
+                    <TextBlock Text="Ángulo / posición" Style="{StaticResource Etiqueta}" Margin="0,0,8,0"/>
+                    <TextBox x:Name="cajaAngulo" Text="{Binding Angulo, Converter={StaticResource Dbl}, UpdateSourceTrigger=LostFocus}"
+                             ToolTip="Ángulo (circular) o posición (lineal) del corte. Enter crea la muestra."/>
+                </DockPanel>
+                <Button Content="Crear muestra (Enter)" Command="{Binding CrearMuestraCommand}" Style="{StaticResource BotonPrimario}"
+                        ToolTip="Añade una muestra nueva con esta medición (Enter)."/>
+                <Button Content="Actualizar seleccionada" Command="{Binding ActualizarMuestraCommand}" Margin="0,4,0,0"
+                        ToolTip="Sobrescribe la muestra seleccionada en la tabla con esta medición."/>
+                <TextBlock Text="{Binding Estado}" TextWrapping="Wrap" Margin="0,4,0,0" MaxHeight="34" FontSize="12"
+                           Foreground="{DynamicResource PincelTextoSecundario}"/>
+
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
             <StackPanel Margin="0,0,6,0">
                 <TextBlock Text="Marcas (teclas 1–8)" Style="{StaticResource Titulo}" Margin="0,0,0,4"/>
                 <ItemsControl ItemsSource="{Binding Pasos}" Focusable="False">
@@ -302,21 +298,9 @@
                             </Style.Triggers>
                         </Style>
                     </Border.Style>
-                    <TextBlock Text="⚠ Escala sin confirmar: calibra, aplica un perfil o escribe mm/px."
+                    <TextBlock Text="Atención: escala sin confirmar; calibra, aplica un perfil o escribe mm/px."
                                TextWrapping="Wrap" Foreground="{DynamicResource PincelAviso}"/>
                 </Border>
-
-                <DockPanel Margin="0,8,0,6">
-                    <TextBlock Text="Ángulo / posición" Style="{StaticResource Etiqueta}" Margin="0,0,8,0"/>
-                    <TextBox x:Name="cajaAngulo" Text="{Binding Angulo, Converter={StaticResource Dbl}, UpdateSourceTrigger=LostFocus}"
-                             ToolTip="Ángulo (circular) o posición (lineal) del corte. Enter crea la muestra."/>
-                </DockPanel>
-                <Button Content="Crear muestra (Enter)" Command="{Binding CrearMuestraCommand}" Style="{StaticResource BtnPrimario}"
-                        ToolTip="Añade una muestra nueva con esta medición (Enter)."/>
-                <Button Content="Actualizar seleccionada" Command="{Binding ActualizarMuestraCommand}" Margin="0,4,0,0"
-                        ToolTip="Sobrescribe la muestra seleccionada en la tabla con esta medición."/>
-                <TextBlock Text="{Binding Estado}" TextWrapping="Wrap" Margin="0,6,0,0"
-                           Foreground="{DynamicResource PincelTextoSecundario}"/>
 
                 <Expander Header="Escala y microscopio" Margin="0,10,0,0" Foreground="{DynamicResource PincelTextoPrimario}">
                     <StackPanel Margin="0,6,0,0">
@@ -366,7 +350,7 @@
                             </ComboBox.ItemTemplate>
                         </ComboBox>
                         <WrapPanel Margin="0,4,0,0">
-                            <Button Content="↺ Recargar" Command="{Binding RefrescarCatalogoCommand}" ToolTip="Recargar el catálogo desde disco."/>
+                            <Button Content="Recargar" Command="{Binding RefrescarCatalogoCommand}" ToolTip="Recargar el catálogo desde disco."/>
                             <Button Content="Eliminar" Command="{Binding EliminarPerfilCommand}" Margin="4,0,0,0"
                                     ToolTip="Eliminar el perfil seleccionado del catálogo."/>
                         </WrapPanel>
@@ -374,5 +358,6 @@
                 </Expander>
             </StackPanel>
         </ScrollViewer>
+        </DockPanel>
     </Grid>
 </UserControl>

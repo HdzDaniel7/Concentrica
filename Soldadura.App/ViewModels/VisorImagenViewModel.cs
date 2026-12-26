@@ -196,6 +196,17 @@ public partial class VisorImagenViewModel : ObservableObject
     /// <summary>Las marcas, la selección o la calibración cambiaron: hay que reposicionar el overlay.</summary>
     public event EventHandler? MarcasCambiadas;
 
+    /// <summary>Olvida las marcas de todas las imágenes (estudio nuevo o abierto).</summary>
+    public void ReiniciarMarcas()
+    {
+        _sesiones.Clear();
+        _sesion = new SesionImagen();
+        if (RutaSeleccionada is { } ruta) _sesiones[ruta] = _sesion;
+        MarcaSeleccionada = null;
+        CancelarCalibracionInterna();
+        Refrescar();
+    }
+
     // ── Carpeta e imagen ─────────────────────────────────────────────────────────
 
     [RelayCommand]

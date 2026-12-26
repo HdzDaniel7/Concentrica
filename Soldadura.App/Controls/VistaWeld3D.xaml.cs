@@ -52,7 +52,10 @@ public partial class VistaWeld3D : UserControl
     private void OnIsometrica(object sender, RoutedEventArgs e) => VistaIsometrica();
     private void OnSuperior(object sender, RoutedEventArgs e) => VistaSuperior();
     private void OnLateral(object sender, RoutedEventArgs e) => VistaLateral();
-    private void OnAjustar(object sender, RoutedEventArgs e)
+    private void OnAjustar(object sender, RoutedEventArgs e) => Reencuadrar();
+
+    /// <summary>Vuelve a encuadrar la pieza conservando el ángulo de vista.</summary>
+    internal void Reencuadrar()
     {
         if (viewport.Camera is PerspectiveCamera cam) Encuadrar(cam.LookDirection, cam.UpDirection);
     }
@@ -69,21 +72,38 @@ public partial class VistaWeld3D : UserControl
 
     internal void VistaLateral() => Encuadrar(new Vector3D(1, 0, 0), new Vector3D(0, 0, 1));
 
-    /// <summary>Coloca la cámara mirando al centro, a la distancia que encuadra la pieza.</summary>
+    /// <summary>Coloca la cámara mirando al centro de la escena, a la distancia que encuadra la pieza.</summary>
     private void Encuadrar(Vector3D direccion, Vector3D arriba)
     {
         if (DataContext is not Visor3DViewModel vm || viewport.Camera is not PerspectiveCamera cam) return;
         if (direccion.LengthSquared < 1e-12) return;
         direccion.Normalize();
 
+        // Se encuadra la escena completa (incluida la profundidad de los cordones), no solo el anillo.
+        var caja = vm.Modelo.Bounds;
+        var centro = caja.IsEmpty
+            ? new Point3D()
+            : new Point3D(caja.X + caja.SizeX / 2, caja.Y + caja.SizeY / 2, caja.Z + caja.SizeZ / 2);
+        double radio = caja.IsEmpty
+            ? vm.RadioRef * 1.7
+            : new Vector3D(caja.SizeX, caja.SizeY, caja.SizeZ).Length / 2;
+
         // FieldOfView es horizontal: en paneles anchos hay que alejarse según la proporción.
         double aspecto = ActualWidth > 1 && ActualHeight > 1 ? ActualWidth / ActualHeight : 4.0 / 3.0;
-        double d = vm.RadioRef * 1.7 / Math.Tan(45.0 / 2 * Math.PI / 180.0) * Math.Max(1, aspecto * 0.85);
+        double d = radio * 0.9 / Math.Tan(45.0 / 2 * Math.PI / 180.0) * Math.Max(1, aspecto * 0.85);
 
         cam.FieldOfView   = 45;
-        cam.Position      = new Point3D(0, 0, 0) - direccion * d;
+        cam.Position      = centro - direccion * d;
         cam.LookDirection = direccion * d;
         cam.UpDirection   = arriba;
+    }
+
+    /// <summary>Renderiza la escena con una vista temporal, para exportar sin haber abierto la pestaña 3D.</summary>
+    internal static byte[]? CapturarSinVista(Visor3DViewModel vm)
+    {
+        var temporal = new VistaWeld3D { DataContext = vm };
+        try { return temporal.RenderABytes(); }
+        finally { temporal.DataContext = null; }
     }
 
     // Resolución fija del render para el PDF (4:3), independiente del tamaño del panel.
@@ -102,6 +122,12 @@ public partial class VistaWeld3D : UserControl
         vm.ConstruirSiPendiente();
         if (!vm.HayDatos) return null;
         if (viewport.Camera is null) return null;
+        // Vista creada solo para exportar: aún no ha encuadrado la pieza.
+        if (!_camaraInicializada && vm.Labels.Count > 0)
+        {
+            VistaIsometrica();
+            _camaraInicializada = true;
+        }
 
         const int w = RenderAncho, h = RenderAlto;
 

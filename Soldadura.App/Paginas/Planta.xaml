@@ -1,0 +1,39 @@
+<UserControl x:Class="Soldadura.App.Paginas.Planta"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:modelo="clr-namespace:Soldadura.Core.Modelo;assembly=Soldadura.Core"
+             xmlns:diag="clr-namespace:Soldadura.App.Controls.Diagramas">
+    <!-- Vista en planta según el tipo de soldadura; la comparten Medir y Resultados. -->
+    <Grid>
+        <diag:DiagramaPolar Puntos="{Binding PuntosDiagrama}" PuntoClicCommand="{Binding SeleccionarCorteCommand}"
+                            Ajuste="{Binding Resultados.Analisis.Radial.Ajuste, FallbackValue={x:Null}}"
+                            Tolerancia="{Binding DescentradoMaximo}"
+                            AjusteX="{Binding Resultados.AjusteXDiagrama}" AjusteY="{Binding Resultados.AjusteYDiagrama}"
+                            AnguloEjes="{Binding AnguloEjesGrados}" EjeYAntihorario="{Binding EjeYAntihorario}"
+                            NombreEjeX="{Binding NombreEjeX}" NombreEjeY="{Binding NombreEjeY}" MostrarEjes="{Binding TieneMarcaCero}">
+            <diag:DiagramaPolar.Style>
+                <Style TargetType="diag:DiagramaPolar">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Tipo}" Value="{x:Static modelo:TipoSoldadura.Lineal}">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </diag:DiagramaPolar.Style>
+        </diag:DiagramaPolar>
+        <diag:DiagramaLineal Puntos="{Binding PuntosDiagrama}" PuntoClicCommand="{Binding SeleccionarCorteCommand}"
+                             Pendiente="{Binding Resultados.Analisis.Lineal.Pendiente, FallbackValue={x:Null}}"
+                             Ordenada="{Binding Resultados.Analisis.Lineal.Ordenada, FallbackValue={x:Null}}">
+            <diag:DiagramaLineal.Style>
+                <Style TargetType="diag:DiagramaLineal">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Tipo}" Value="{x:Static modelo:TipoSoldadura.Lineal}">
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </diag:DiagramaLineal.Style>
+        </diag:DiagramaLineal>
+    </Grid>
+</UserControl>

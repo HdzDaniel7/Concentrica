@@ -29,6 +29,9 @@ public sealed class ResultadosViewModel : ObservableObject
     public AjusteEje? AjusteY { get; private set; }
     public AjusteEje? AjusteZ { get; private set; }
     public bool AjusteFinoPermitido { get; private set; }
+    /// <summary>Vector de ajuste para el diagrama (marco analítico); null si no se recomienda.</summary>
+    public double? AjusteXDiagrama => AjusteFinoPermitido ? Analisis?.Recomendacion.AjusteX : null;
+    public double? AjusteYDiagrama => AjusteFinoPermitido ? Analisis?.Recomendacion.AjusteY : null;
     public string MotivoNoAjuste { get; private set; } = "";
     public IReadOnlyList<CriterioFila> Criterios { get; private set; } = [];
     public IReadOnlyList<string> NoEvaluados { get; private set; } = [];
@@ -123,32 +126,17 @@ public sealed class ResultadosViewModel : ObservableObject
     {
         var ejes = estudio.Ejes ?? new EjesRobot();
         bool circular = (estudio.Tipo ?? TipoSoldadura.Circular) == TipoSoldadura.Circular;
-        bool indicativa = a.CalidadGlobal == CalidadMedicion.Indicativa;
-        bool conDatum = ModelosReferencia.TieneDatumExterno(estudio.ModeloReferencia ?? ModeloReferencia.DatumPlanoExterno);
+        var lateral = AjusteRecomendado.Evaluar(a, estudio.ModeloReferencia, circular, estudio.TieneMarcaCero ?? true, ejes);
 
-        string motivo =
-            !conDatum ? "Centrado: no aplica, el modelo «solo geometría del cordón» no tiene datum externo."
-            : indicativa ? "Hay cortes de calidad indicativa: no se recomienda ajuste fino."
-            : a.CentradoNoResuelto ? "Centrado no resuelto: se necesitan al menos 3 ángulos distintos."
-            : circular && !(estudio.TieneMarcaCero ?? true) ? "Sin marca de 0°: la dirección del descentrado no es válida para los ejes del robot."
-            : a.Radial is { } r && r.FraccionCorregible < MotorAnalisis.UmbralCorregible
-                ? "Predomina el error mecánico (ovalidad o vibración): un offset del robot no lo corrige."
-                : "";
+        AjusteFinoPermitido = lateral.LateralPermitido;
+        MotivoNoAjuste = lateral.Motivo;
 
-        AjusteFinoPermitido = motivo.Length == 0;
-        MotivoNoAjuste = motivo;
+        static AjusteEje Eje(string nombre, EjeRecomendado eje) => eje.Valor is double v
+            ? new AjusteEje(nombre, Invariant($"{v:+0.000;-0.000;0.000} mm"), eje.Detalle, true)
+            : new AjusteEje(nombre, "No aplica", eje.Detalle, false);
 
-        // Único punto donde el vector del análisis se lleva a los ejes físicos del robot.
-        var (x, y) = ejes.AEjesRobot(a.Recomendacion.AjusteX, a.Recomendacion.AjusteY);
-
-        AjusteEje Lateral(string nombre, double valor) => AjusteFinoPermitido
-            ? new AjusteEje(nombre, Invariant($"{valor:+0.000;-0.000;0.000} mm"), "", true)
-            : new AjusteEje(nombre, "No aplica", motivo, false);
-
-        AjusteX = !circular && Math.Abs(x) < 1e-9 && AjusteFinoPermitido
-            ? new AjusteEje(ejes.NombreX, "No aplica", "En soldadura lineal solo se corrige el desplazamiento lateral.", false)
-            : Lateral(ejes.NombreX, x);
-        AjusteY = Lateral(ejes.NombreY, y);
+        AjusteX = Eje(ejes.NombreX, lateral.X);
+        AjusteY = Eje(ejes.NombreY, lateral.Y);
 
         var rec = a.Recomendacion;
         string direccion = rec.DireccionZ switch
@@ -157,8 +145,8 @@ public sealed class ResultadosViewModel : ObservableObject
             DireccionZ.ReducirPenetracion => "Reducir penetración",
             _ => "Sin cambio"
         };
-        AjusteZ = indicativa
-            ? new AjusteEje(ejes.NombreZ, "No aplica", "Hay cortes de calidad indicativa: no se recomienda ajuste fino.", false)
+        AjusteZ = lateral.MotivoZ.Length > 0
+            ? new AjusteEje(ejes.NombreZ, "No aplica", lateral.MotivoZ, false)
             : rec.AjusteZ is double z
                 ? new AjusteEje(ejes.NombreZ, Invariant($"{z:+0.000;-0.000;0.000} mm"), direccion, true)
                 : new AjusteEje(ejes.NombreZ, direccion, "Solo dirección: falta el coeficiente foco↔Z.", true);

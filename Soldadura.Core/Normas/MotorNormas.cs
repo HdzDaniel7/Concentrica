@@ -77,6 +77,43 @@ public static class MotorNormas
     }
 
     /// <summary>
+    /// Veredicto de un corte con las reglas que se pueden evaluar corte a corte (penetración,
+    /// ancho y exceso). null si ninguna aplica. Calidad indicativa degrada Pasa a Revisar.
+    /// </summary>
+    public static Veredicto? EvaluarCorte(Norma norma, NivelNorma nivel, GeometriaObjetivo geometria, Muestra muestra)
+    {
+        ArgumentNullException.ThrowIfNull(norma);
+        ArgumentNullException.ThrowIfNull(geometria);
+        ArgumentNullException.ThrowIfNull(muestra);
+
+        Veredicto? peor = null;
+        foreach (var regla in norma.Reglas.Where(r => r.Nivel == nivel))
+        {
+            if (LectorPorCorte(regla.Medida) is not { } leer) continue;
+            double valor = leer(muestra);
+            if (regla.Referencia == ReferenciaLimite.DesviacionDeObjetivo)
+            {
+                if (!TryObjetivo(regla.Medida, geometria, out double objetivo)) continue;
+                valor = Math.Abs(valor - objetivo);
+            }
+            var (veredicto, _) = Clasificar(regla, valor, regla.Limite.Evaluar(geometria.Espesor));
+            if (muestra.CalidadMedicion == CalidadMedicion.Indicativa && veredicto == Veredicto.Pasa)
+                veredicto = Veredicto.Revisar;
+            if (peor is null || veredicto > peor) peor = veredicto;
+        }
+        return peor;
+    }
+
+    private static Func<Muestra, double>? LectorPorCorte(MedidaEvaluada medida) => medida switch
+    {
+        MedidaEvaluada.Profundidad or MedidaEvaluada.ProfundidadMinima
+            or MedidaEvaluada.ProfundidadMaxima => m => m.Profundidad,
+        MedidaEvaluada.AnchoCordon => m => m.AnchoCordon,
+        MedidaEvaluada.ExcesoCordon => m => m.ExcesoCordon,
+        _ => null // descentrado / runout son del estudio completo
+    };
+
+    /// <summary>
     /// Recorre las muestras y devuelve la de mayor severidad entre las reglas que se pueden
     /// evaluar corte a corte (penetración, penetración mínima/máxima, ancho y exceso de cordón).
     /// </summary>
@@ -87,15 +124,7 @@ public static class MotorNormas
 
         foreach (var regla in norma.Reglas.Where(r => r.Nivel == nivel))
         {
-            Func<Muestra, double>? leer = regla.Medida switch
-            {
-                MedidaEvaluada.Profundidad or MedidaEvaluada.ProfundidadMinima
-                    or MedidaEvaluada.ProfundidadMaxima => m => m.Profundidad,
-                MedidaEvaluada.AnchoCordon => m => m.AnchoCordon,
-                MedidaEvaluada.ExcesoCordon => m => m.ExcesoCordon,
-                _ => null // descentrado / runout son del estudio completo
-            };
-            if (leer is null) continue;
+            if (LectorPorCorte(regla.Medida) is not { } leer) continue;
 
             double limite = regla.Limite.Evaluar(geometria.Espesor);
             double objetivo = limite;

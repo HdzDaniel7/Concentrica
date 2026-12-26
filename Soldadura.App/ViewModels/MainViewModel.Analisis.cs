@@ -54,7 +54,8 @@ public partial class MainViewModel
             Resultados.Mostrar(estudio, analisis, veredicto, avisos);
             Resultado = Resultados.ATexto();
             ActualizarBadge(veredicto.VeredictoGlobal);
-            Visor3D.Actualizar(estudio.Muestras, analisis, estudio.Objetivo!, estudio.Especificaciones);
+            Visor3D.Actualizar(estudio.Muestras, analisis, estudio.Objetivo!, estudio.Especificaciones,
+                Resultados.AjusteFinoPermitido);
         }
         catch (Exception ex)
         {
@@ -135,6 +136,7 @@ public partial class MainViewModel
 
         ResultadosListos = Resultados.HayResultados;
         ResumenResultados = Resultados.VeredictoTitulo;
+        ActualizarDiagramas();
     }
 
     private void ActualizarBadge(Veredicto veredicto)

@@ -128,6 +128,11 @@ public partial class MainViewModel
 
     // ── Exportar ─────────────────────────────────────────────────────────────────
 
+    /// <summary>La vista 3D puede no existir todavía: la ventana asigna cómo crearla fuera de pantalla.</summary>
+    internal Func<byte[]?>? CapturarSinVista { get; set; }
+
+    internal byte[]? CapturarVista3D() => Visor3D.ObtenerSnapshot is { } captura ? captura() : CapturarSinVista?.Invoke();
+
     [RelayCommand]
     private Task ExportarCsvAsync() => ExportarAsync("Exportar muestras a CSV", "CSV (*.csv)|*.csv", "csv", () =>
     {
@@ -151,11 +156,11 @@ public partial class MainViewModel
             Notificar($"No se puede generar el reporte. {Resultados.MensajeSinResultados}", NivelMensaje.Aviso);
             return null;
         }
-        var (estudio, analisis, veredicto, _) = CalcularAnalisis();
-        byte[]? render3d = Visor3D.ObtenerSnapshot?.Invoke(); // en el hilo de la interfaz
+        var (estudio, analisis, veredicto, avisos) = CalcularAnalisis();
+        byte[]? render3d = CapturarVista3D(); // en el hilo de la interfaz
         bool circular = Circular;
         string? carpeta = _carpetaActual;
-        return ruta => ReportePdf.Generar(ruta, estudio, analisis, veredicto, circular, carpeta, render3d);
+        return ruta => ReportePdf.Generar(ruta, estudio, analisis, veredicto, circular, carpeta, render3d, avisos);
     });
 
     /// <summary>

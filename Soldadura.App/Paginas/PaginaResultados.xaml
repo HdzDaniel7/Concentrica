@@ -1,0 +1,247 @@
+<UserControl x:Class="Soldadura.App.Paginas.PaginaResultados"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:diag="clr-namespace:Soldadura.App.Controls.Diagramas"
+             xmlns:p="clr-namespace:Soldadura.App.Paginas">
+    <UserControl.Resources>
+        <!-- Tarjeta de ajuste de un eje -->
+        <DataTemplate x:Key="Eje">
+            <Border Style="{StaticResource Tarjeta}" Padding="16,8">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Ayuda}">
+                        <Run Text="Ajuste"/> <Run Text="{Binding Nombre, Mode=OneWay}"/>
+                    </TextBlock>
+                    <TextBlock Text="{Binding Texto}" FontSize="28" FontWeight="SemiBold" TextWrapping="Wrap">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{DynamicResource PincelTextoPrimario}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Aplica}" Value="False">
+                                        <Setter Property="Foreground" Value="{DynamicResource PincelTextoSecundario}"/>
+                                        <Setter Property="FontSize" Value="20"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <TextBlock Style="{StaticResource Ayuda}" Text="{Binding Detalle}" ToolTip="{Binding Detalle}"
+                               MaxHeight="34" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate x:Key="Criterio">
+            <Border BorderBrush="{DynamicResource PincelSeparador}" BorderThickness="0,0,0,1" Padding="0,8">
+                <StackPanel>
+                    <DockPanel>
+                        <Border DockPanel.Dock="Right" CornerRadius="10" Padding="8,2" VerticalAlignment="Top">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="{DynamicResource PincelOkSuave}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Veredicto}" Value="Revisar">
+                                            <Setter Property="Background" Value="{DynamicResource PincelAvisoSuave}"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Veredicto}" Value="NoPasa">
+                                            <Setter Property="Background" Value="{DynamicResource PincelErrorSuave}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <TextBlock FontSize="11" FontWeight="SemiBold">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="✓ PASA"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource PincelOk}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Veredicto}" Value="Revisar">
+                                                <Setter Property="Text" Value="! REVISAR"/>
+                                                <Setter Property="Foreground" Value="{DynamicResource PincelAviso}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Veredicto}" Value="NoPasa">
+                                                <Setter Property="Text" Value="✕ NO PASA"/>
+                                                <Setter Property="Foreground" Value="{DynamicResource PincelError}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Border>
+                        <TextBlock Text="{Binding Nombre}" TextWrapping="Wrap" Margin="0,0,8,0"/>
+                    </DockPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,2" TextBlock.FontSize="12">
+                        <TextBlock Text="{Binding Valor, StringFormat={}{0:0.000} mm}" FontWeight="SemiBold"/>
+                        <TextBlock Margin="4,0" Text="·" Foreground="{DynamicResource PincelTextoSecundario}"/>
+                        <TextBlock Foreground="{DynamicResource PincelTextoSecundario}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Text" Value="máximo"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding EsMinimo}" Value="True">
+                                            <Setter Property="Text" Value="mínimo"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Margin="4,0,0,0" Text="{Binding Limite, StringFormat={}{0:0.000} mm}" Foreground="{DynamicResource PincelTextoSecundario}"/>
+                    </StackPanel>
+                    <diag:BarraCriterio Height="14" Valor="{Binding Valor}" Limite="{Binding Limite}" EsMinimo="{Binding EsMinimo}"
+                                        Estado="{Binding Veredicto}"
+                                        Margen="{Binding DataContext.MargenRevision, RelativeSource={RelativeSource AncestorType=p:PaginaResultados}}"/>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid Margin="16,12">
+        <!-- Estado vacío -->
+        <Border Style="{StaticResource Tarjeta}" MaxWidth="520" VerticalAlignment="Center" Padding="24"
+                Visibility="{Binding Resultados.HayResultados, Converter={StaticResource OcultoSi}}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource TituloPagina}" Text="Aún no hay resultados"/>
+                <TextBlock Text="{Binding Resultados.MensajeSinResultados}" TextWrapping="Wrap" Margin="0,12,0,16"/>
+                <Button Style="{StaticResource BotonPrimario}" HorizontalAlignment="Left" Click="OnCompletar">
+                    <Button.Content>
+                        <TextBlock>
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Text" Value="Ir a Medir"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ErrorPreparar, Converter={StaticResource VisibleSi}}" Value="Visible">
+                                            <Setter Property="Text" Value="Ir a Preparar"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Button.Content>
+                </Button>
+            </StackPanel>
+        </Border>
+
+        <DockPanel Visibility="{Binding Resultados.HayResultados, Converter={StaticResource BoolToVis}}">
+            <!-- Veredicto -->
+            <Border DockPanel.Dock="Top" CornerRadius="8" BorderThickness="1" Padding="16,8" Margin="0,0,0,8">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="{DynamicResource PincelOkSuave}"/>
+                        <Setter Property="BorderBrush" Value="{DynamicResource PincelOk}"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Resultados.Veredicto}" Value="Revisar">
+                                <Setter Property="Background" Value="{DynamicResource PincelAvisoSuave}"/>
+                                <Setter Property="BorderBrush" Value="{DynamicResource PincelAviso}"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Resultados.Veredicto}" Value="NoPasa">
+                                <Setter Property="Background" Value="{DynamicResource PincelErrorSuave}"/>
+                                <Setter Property="BorderBrush" Value="{DynamicResource PincelError}"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <DockPanel>
+                    <p:Semaforo DockPanel.Dock="Left" FontSize="32" Margin="0,0,16,0" VerticalAlignment="Center"/>
+                    <StackPanel>
+                        <TextBlock Text="{Binding Resultados.VeredictoTitulo}" FontSize="20" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding Resultados.VeredictoExplicacion}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- Ajustes -->
+            <StackPanel x:Name="ajustes" DockPanel.Dock="Top" Margin="0,0,0,8">
+                <UniformGrid Rows="1">
+                    <ContentControl Content="{Binding Resultados.AjusteX}" ContentTemplate="{StaticResource Eje}" Margin="0,0,4,0" Focusable="False"/>
+                    <ContentControl Content="{Binding Resultados.AjusteY}" ContentTemplate="{StaticResource Eje}" Margin="4,0" Focusable="False"/>
+                    <ContentControl Content="{Binding Resultados.AjusteZ}" ContentTemplate="{StaticResource Eje}" Margin="4,0,0,0" Focusable="False"/>
+                </UniformGrid>
+                <Border Background="{DynamicResource PincelAvisoSuave}" CornerRadius="6" Padding="12,6" Margin="0,8,0,0"
+                        Visibility="{Binding Resultados.MotivoNoAjuste, Converter={StaticResource VisibleSi}}">
+                    <DockPanel>
+                        <TextBlock Style="{StaticResource Icono}" Text="&#xE7BA;" Foreground="{DynamicResource PincelAviso}" Margin="0,0,8,0"/>
+                        <TextBlock Text="{Binding Resultados.MotivoNoAjuste}" TextWrapping="Wrap"/>
+                    </DockPanel>
+                </Border>
+            </StackPanel>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition x:Name="columnaDetalle" Width="9*"/>
+                    <ColumnDefinition x:Name="columnaHueco" Width="12"/>
+                    <ColumnDefinition Width="11*"/>
+                </Grid.ColumnDefinitions>
+                <ScrollViewer x:Name="detalle" VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel Margin="0,0,8,0">
+                        <Border Style="{StaticResource Tarjeta}" Padding="12">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource TituloTarjeta}" Text="Criterios" Margin="0"/>
+                                <ItemsControl ItemsSource="{Binding Resultados.Criterios}" ItemTemplate="{StaticResource Criterio}" Focusable="False"/>
+                                <ItemsControl ItemsSource="{Binding Resultados.NoEvaluados}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Style="{StaticResource Ayuda}" Margin="0,8,0,0">
+                                                <Run Text="{Binding Mode=OneWay}"/><Run Text=": no evaluado"/>
+                                            </TextBlock>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Style="{StaticResource Ayuda}" Margin="0,8,0,0" Text="{Binding Resultados.MuestraCritica}"/>
+                            </StackPanel>
+                        </Border>
+                        <ItemsControl ItemsSource="{Binding Resultados.Metricas}" Margin="0,8,-8,0" Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource Tarjeta}" Padding="12,8" Margin="0,0,8,8">
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" Style="{StaticResource BotonFantasma}" MinHeight="20" Width="24" Padding="0"
+                                                        Content="?" ToolTip="{Binding Explicacion}" ToolTipService.ShowDuration="60000"
+                                                        AutomationProperties.Name="{Binding Explicacion}" VerticalAlignment="Top"/>
+                                                <TextBlock Style="{StaticResource Ayuda}" Text="{Binding Etiqueta}"/>
+                                            </DockPanel>
+                                            <TextBlock Text="{Binding Valor}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Border Style="{StaticResource Tarjeta}" Padding="12"
+                                Visibility="{Binding Resultados.Avisos.Count, Converter={StaticResource VisibleSi}}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource TituloTarjeta}" Text="Avisos"/>
+                                <ItemsControl ItemsSource="{Binding Resultados.Avisos}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,2">
+                                                <TextBlock Style="{StaticResource Icono}" Text="&#xE946;" Margin="0,2,8,0" VerticalAlignment="Top"
+                                                           Foreground="{DynamicResource PincelTextoSecundario}"/>
+                                                <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="12"/>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <Grid Grid.Column="2">
+                    <TabControl x:Name="pestanas" SelectionChanged="OnPestana">
+                        <TabItem Header="Planta"><p:Planta/></TabItem>
+                        <TabItem x:Name="pestana3D" Header="3D"/>
+                    </TabControl>
+                    <ToggleButton x:Name="ampliar" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,4,0" MinHeight="28"
+                                  Click="OnAmpliar" AutomationProperties.Name="Ampliar el gráfico" ToolTip="Ampliar el gráfico">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icono}" Text="&#xE740;" Margin="0,0,8,0"/>
+                            <TextBlock Text="Ampliar" FontSize="12"/>
+                        </StackPanel>
+                    </ToggleButton>
+                </Grid>
+            </Grid>
+        </DockPanel>
+    </Grid>
+</UserControl>

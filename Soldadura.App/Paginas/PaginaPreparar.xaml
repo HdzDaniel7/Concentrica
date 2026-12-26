@@ -1,0 +1,335 @@
+<UserControl x:Class="Soldadura.App.Paginas.PaginaPreparar"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sys="clr-namespace:System;assembly=mscorlib"
+             xmlns:modelo="clr-namespace:Soldadura.Core.Modelo;assembly=Soldadura.Core"
+             xmlns:conv="clr-namespace:Soldadura.App.Converters"
+             xmlns:diag="clr-namespace:Soldadura.App.Controls.Diagramas"
+             xmlns:p="clr-namespace:Soldadura.App.Paginas">
+    <UserControl.Resources>
+        <conv:DoubleFlexibleConverter x:Key="Dbl"/>
+        <conv:NullableDoubleConverter x:Key="DblNull"/>
+        <conv:ModeloReferenciaConverter x:Key="ModeloRef"/>
+        <ObjectDataProvider x:Key="Modelos" MethodName="GetValues" ObjectType="{x:Type sys:Enum}">
+            <ObjectDataProvider.MethodParameters>
+                <x:Type TypeName="modelo:ModeloReferencia"/>
+            </ObjectDataProvider.MethodParameters>
+        </ObjectDataProvider>
+    </UserControl.Resources>
+
+    <Grid Margin="24,16">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="11*" MaxWidth="560"/>
+            <ColumnDefinition Width="16"/>
+            <ColumnDefinition Width="9*" MaxWidth="560"/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Style="{StaticResource TituloPagina}" Text="1 · Preparar" Margin="0,0,0,12"/>
+
+        <ScrollViewer x:Name="desplazar" Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel Margin="0,0,8,0">
+                <Border Style="{StaticResource Tarjeta}" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource TituloTarjeta}" Text="Plantilla"/>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Eliminar" Command="{Binding EliminarPerfilCommand}" Margin="8,0,0,0"/>
+                            <ComboBox ItemsSource="{Binding PerfilesDisponibles}" SelectedItem="{Binding PerfilSeleccionado}"
+                                      AutomationProperties.Name="Plantilla" ToolTip="Al elegir una plantilla se aplica de inmediato"/>
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource Etiqueta}" Text="Guardar lo de abajo como plantilla"/>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Guardar como" Command="{Binding GuardarPerfilCommand}" Margin="8,0,0,0"/>
+                            <TextBox Text="{Binding NombrePerfil, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Nombre de la plantilla"/>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Tarjeta}" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource TituloTarjeta}" Text="Identificación" Margin="0"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Etiqueta}" Text="Id de pieza"/>
+                                <TextBox x:Name="idPieza" Text="{Binding IdPieza, UpdateSourceTrigger=PropertyChanged}" LostFocus="OnSalirPieza"
+                                         AutomationProperties.Name="Id de pieza"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Style="{StaticResource Etiqueta}" Text="Número de puesta"/>
+                                <TextBox Text="{Binding NumeroPuesta, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="Número de puesta"/>
+                            </StackPanel>
+                        </Grid>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Etiqueta}" Text="Fecha"/>
+                                <DatePicker SelectedDate="{Binding Fecha}" AutomationProperties.Name="Fecha"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Style="{StaticResource Etiqueta}" Text="Zona de la pieza"/>
+                                <TextBox Text="{Binding ZonaPieza, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Zona de la pieza"
+                                         ToolTip="Cara, brida, cordón A/B…"/>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Tarjeta}" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource TituloTarjeta}" Text="Soldadura" Margin="0"/>
+                        <TextBlock Style="{StaticResource Etiqueta}" Text="Tipo"/>
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Style="{StaticResource Segmento}" Content="Circular"
+                                         IsChecked="{Binding Tipo, Converter={StaticResource Igual}, ConverterParameter={x:Static modelo:TipoSoldadura.Circular}}"/>
+                            <RadioButton Style="{StaticResource Segmento}" Content="Lineal"
+                                         IsChecked="{Binding Tipo, Converter={StaticResource Igual}, ConverterParameter={x:Static modelo:TipoSoldadura.Lineal}}"/>
+                        </StackPanel>
+                        <DockPanel Margin="0,8,0,4">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource BotonEnlace}" Content="Comparar modelos…" MinHeight="20"
+                                    Command="{Binding VerModelosReferenciaCommand}"/>
+                            <TextBlock Style="{StaticResource Etiqueta}" Margin="0" VerticalAlignment="Center" Text="Modelo de referencia (desde dónde se mide)"/>
+                        </DockPanel>
+                        <ComboBox ItemsSource="{Binding Source={StaticResource Modelos}}" SelectedItem="{Binding ModeloReferencia}"
+                                  AutomationProperties.Name="Modelo de referencia">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate><TextBlock Text="{Binding Converter={StaticResource ModeloRef}}"/></DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Style="{StaticResource Etiqueta}" Text="Profundidad objetivo (mm)"/>
+                            <TextBox p:Resaltar.Campo="ProfundidadObjetivo" AutomationProperties.Name="Profundidad objetivo (mm)">
+                                <TextBox.Text>
+                                    <Binding Path="ProfundidadObjetivo" Converter="{StaticResource Dbl}" UpdateSourceTrigger="LostFocus">
+                                        <Binding.ValidationRules><conv:PositiveDoubleRule/></Binding.ValidationRules>
+                                    </Binding>
+                                </TextBox.Text>
+                            </TextBox>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Style="{StaticResource Etiqueta}" Text="Espesor del material (mm)"/>
+                            <TextBox p:Resaltar.Campo="Espesor" AutomationProperties.Name="Espesor del material (mm)">
+                                <TextBox.Text>
+                                    <Binding Path="Espesor" Converter="{StaticResource Dbl}" UpdateSourceTrigger="LostFocus">
+                                        <Binding.ValidationRules><conv:PositiveDoubleRule/></Binding.ValidationRules>
+                                    </Binding>
+                                </TextBox.Text>
+                            </TextBox>
+                        </StackPanel>
+                        </Grid>
+                        <CheckBox Margin="0,12,0,0" Content="La pieza tiene marca de 0°" IsChecked="{Binding TieneMarcaCero}"
+                                  ToolTip="Sin marca no se puede saber hacia dónde mover el robot"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Tarjeta}" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource TituloTarjeta}" Text="Criterios de aceptación"/>
+                    <Grid Margin="0,2">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="104"/><ColumnDefinition Width="32"/></Grid.ColumnDefinitions>
+                        <CheckBox IsChecked="{Binding EvaluarProfundidadMin}" Content="Penetración mínima" ToolTip="El corte menos profundo debe alcanzar este valor"/>
+                        <TextBox Grid.Column="1" IsEnabled="{Binding EvaluarProfundidadMin}" p:Resaltar.Campo="ProfundidadMinima" AutomationProperties.Name="Penetración mínima en mm">
+                            <TextBox.Text>
+                                <Binding Path="ProfundidadMinima" Converter="{StaticResource Dbl}" UpdateSourceTrigger="LostFocus">
+                                    <Binding.ValidationRules><conv:PositiveDoubleRule/></Binding.ValidationRules>
+                                </Binding>
+                            </TextBox.Text>
+                        </TextBox>
+                        <TextBlock Grid.Column="2" Text="mm" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource PincelTextoSecundario}"/>
+                    </Grid>
+                    <Grid Margin="0,2">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="104"/><ColumnDefinition Width="32"/></Grid.ColumnDefinitions>
+                        <CheckBox IsChecked="{Binding EvaluarProfundidadMax}" Content="Penetración máxima" ToolTip="El corte más profundo no puede pasar de este valor"/>
+                        <TextBox Grid.Column="1" IsEnabled="{Binding EvaluarProfundidadMax}" p:Resaltar.Campo="ProfundidadMaxima" AutomationProperties.Name="Penetración máxima en mm">
+                            <TextBox.Text>
+                                <Binding Path="ProfundidadMaxima" Converter="{StaticResource Dbl}" UpdateSourceTrigger="LostFocus">
+                                    <Binding.ValidationRules><conv:PositiveDoubleRule/></Binding.ValidationRules>
+                                </Binding>
+                            </TextBox.Text>
+                        </TextBox>
+                        <TextBlock Grid.Column="2" Text="mm" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource PincelTextoSecundario}"/>
+                    </Grid>
+                    <Grid Margin="0,2">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="104"/><ColumnDefinition Width="32"/></Grid.ColumnDefinitions>
+                        <CheckBox IsChecked="{Binding EvaluarDescentrado}" Content="Descentrado máximo" ToolTip="Cuánto puede estar corrido el centro del cordón"/>
+                        <TextBox Grid.Column="1" IsEnabled="{Binding EvaluarDescentrado}" p:Resaltar.Campo="" AutomationProperties.Name="Descentrado máximo en mm">
+                            <TextBox.Text>
+                                <Binding Path="DescentradoMaximo" Converter="{StaticResource Dbl}" UpdateSourceTrigger="LostFocus">
+                                    <Binding.ValidationRules><conv:PositiveDoubleRule/></Binding.ValidationRules>
+                                </Binding>
+                            </TextBox.Text>
+                        </TextBox>
+                        <TextBlock Grid.Column="2" Text="mm" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource PincelTextoSecundario}"/>
+                    </Grid>
+                    <Grid Margin="0,2">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="104"/><ColumnDefinition Width="32"/></Grid.ColumnDefinitions>
+                        <CheckBox IsChecked="{Binding EvaluarRunout}" Content="Runout máximo" ToolTip="Diferencia máxima entre posiciones al girar la pieza"/>
+                        <TextBox Grid.Column="1" IsEnabled="{Binding EvaluarRunout}" p:Resaltar.Campo="" AutomationProperties.Name="Runout máximo en mm">
+                            <TextBox.Text>
+                                <Binding Path="RunoutMaximo" Converter="{StaticResource Dbl}" UpdateSourceTrigger="LostFocus">
+                                    <Binding.ValidationRules><conv:PositiveDoubleRule/></Binding.ValidationRules>
+                                </Binding>
+                            </TextBox.Text>
+                        </TextBox>
+                        <TextBlock Grid.Column="2" Text="mm" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource PincelTextoSecundario}"/>
+                    </Grid>
+                    <Grid Margin="0,2">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="104"/><ColumnDefinition Width="32"/></Grid.ColumnDefinitions>
+                        <CheckBox IsChecked="{Binding EvaluarAncho}" Content="Ancho de cordón: objetivo" ToolTip="Ancho esperado del cordón"/>
+                        <TextBox Grid.Column="1" IsEnabled="{Binding EvaluarAncho}" p:Resaltar.Campo="AnchoObjetivo" AutomationProperties.Name="Ancho de cordón: objetivo en mm">
+                            <TextBox.Text>
+                                <Binding Path="AnchoObjetivo" Converter="{StaticResource Dbl}" UpdateSourceTrigger="LostFocus">
+                                    <Binding.ValidationRules><conv:PositiveDoubleRule/></Binding.ValidationRules>
+                                </Binding>
+                            </TextBox.Text>
+                        </TextBox>
+                        <TextBlock Grid.Column="2" Text="mm" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource PincelTextoSecundario}"/>
+                    </Grid>
+                    <Grid Margin="0,2" Visibility="{Binding EvaluarAncho, Converter={StaticResource BoolToVis}}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="104"/><ColumnDefinition Width="32"/></Grid.ColumnDefinitions>
+                        <TextBlock Text="Ancho: desviación permitida (±)" Margin="26,0,0,0" VerticalAlignment="Center"/>
+                        <TextBox Grid.Column="1" p:Resaltar.Campo="AnchoObjetivo" AutomationProperties.Name="Tolerancia de ancho en mm">
+                            <TextBox.Text>
+                                <Binding Path="ToleranciaAncho" Converter="{StaticResource Dbl}" UpdateSourceTrigger="LostFocus">
+                                    <Binding.ValidationRules><conv:PositiveDoubleRule/></Binding.ValidationRules>
+                                </Binding>
+                            </TextBox.Text>
+                        </TextBox>
+                        <TextBlock Grid.Column="2" Text="mm" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource PincelTextoSecundario}"/>
+                    </Grid>
+                    <Grid Margin="0,2">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="104"/><ColumnDefinition Width="32"/></Grid.ColumnDefinitions>
+                        <CheckBox IsChecked="{Binding EvaluarExceso}" Content="Exceso de cordón máximo" ToolTip="Material que sobresale de la superficie"/>
+                        <TextBox Grid.Column="1" IsEnabled="{Binding EvaluarExceso}" p:Resaltar.Campo="ExcesoMaximo" AutomationProperties.Name="Exceso de cordón máximo en mm">
+                            <TextBox.Text>
+                                <Binding Path="ExcesoCordonMaximo" Converter="{StaticResource Dbl}" UpdateSourceTrigger="LostFocus">
+                                    <Binding.ValidationRules><conv:PositiveDoubleRule/></Binding.ValidationRules>
+                                </Binding>
+                            </TextBox.Text>
+                        </TextBox>
+                        <TextBlock Grid.Column="2" Text="mm" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource PincelTextoSecundario}"/>
+                    </Grid>
+                        <Separator/>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="104"/><ColumnDefinition Width="32"/></Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,8,0">
+                                <TextBlock Text="Margen de revisión (±)"/>
+                                <TextBlock Style="{StaticResource Ayuda}" Text="Si un valor queda así de cerca del límite, el resultado es REVISAR."/>
+                            </StackPanel>
+                            <TextBox Grid.Column="1" VerticalAlignment="Top" AutomationProperties.Name="Margen de revisión en mm"
+                                     Text="{Binding MargenRevision, Converter={StaticResource Dbl}, UpdateSourceTrigger=LostFocus}"/>
+                            <TextBlock Grid.Column="2" Text="mm" Margin="8,8,0,0" Foreground="{DynamicResource PincelTextoSecundario}"/>
+                        </Grid>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Etiqueta}" Text="Nombre de la especificación"/>
+                                <TextBox Text="{Binding EspecNombre, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Nombre de la especificación"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Style="{StaticResource Etiqueta}" Text="Fuente (plano, cliente…)"/>
+                                <TextBox Text="{Binding EspecFuente, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Fuente de la especificación"/>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Tarjeta}" Margin="0,0,0,12">
+                    <Expander x:Name="expEjes" Header="Ejes del robot">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource Etiqueta}" Text="Nombre del eje X" Margin="0,0,0,4"/>
+                                    <TextBox Text="{Binding NombreEjeX, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Nombre del eje X"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Style="{StaticResource Etiqueta}" Text="Nombre del eje Y" Margin="0,0,0,4"/>
+                                    <TextBox Text="{Binding NombreEjeY, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Nombre del eje Y"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="4">
+                                    <TextBlock Style="{StaticResource Etiqueta}" Text="Nombre del eje Z" Margin="0,0,0,4"/>
+                                    <TextBox Text="{Binding NombreEjeZ, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Nombre del eje Z"/>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Style="{StaticResource Etiqueta}" Text="Giro del eje X respecto a la marca de 0° (horario, grados)"/>
+                            <DockPanel>
+                                <TextBox DockPanel.Dock="Right" Width="72" Margin="8,0,0,0" AutomationProperties.Name="Ángulo en grados"
+                                         Text="{Binding AnguloEjesGrados, Converter={StaticResource Dbl}, UpdateSourceTrigger=LostFocus}"/>
+                                <Slider Minimum="-180" Maximum="180" Value="{Binding AnguloEjesGrados}" TickFrequency="1" IsSnapToTickEnabled="True"
+                                        LargeChange="15" AutomationProperties.Name="Ángulo de los ejes"/>
+                            </DockPanel>
+                            <TextBlock Style="{StaticResource Etiqueta}" Text="Sentido del eje Y"/>
+                            <RadioButton GroupName="sentidoY" Content="A 90° horario de X" IsChecked="{Binding EjeYAntihorario, Converter={StaticResource Negar}}"/>
+                            <RadioButton GroupName="sentidoY" Content="A 90° antihorario de X" IsChecked="{Binding EjeYAntihorario}"/>
+                            <diag:DiagramaPolar Height="240" Margin="0,8,0,0" AnguloEjes="{Binding AnguloEjesGrados}"
+                                                EjeYAntihorario="{Binding EjeYAntihorario}" NombreEjeX="{Binding NombreEjeX}" NombreEjeY="{Binding NombreEjeY}"/>
+                            <TextBlock Style="{StaticResource Ayuda}" Text="Vista desde arriba. 0° es la marca de la pieza."/>
+                        </StackPanel>
+                    </Expander>
+                </Border>
+
+                <Border Style="{StaticResource Tarjeta}">
+                    <Expander Header="Ajuste aplicado y aprendizaje de foco">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Ayuda}" Text="Anota lo que moviste el robot en esta puesta (vacío = sin registrar, admite signo). Con varias puestas, el programa aprende cuánto cambia la penetración al mover Z."/>
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Style="{StaticResource Etiqueta}">
+                                    <Run Text="Aplicado en"/> <Run Text="{Binding NombreEjeX, Mode=OneWay}"/> <Run Text="(mm)"/>
+                                </TextBlock>
+                                <TextBox Text="{Binding AjusteXAplicado, Converter={StaticResource DblNull}, UpdateSourceTrigger=LostFocus, TargetNullValue=''}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Style="{StaticResource Etiqueta}">
+                                    <Run Text="Aplicado en"/> <Run Text="{Binding NombreEjeY, Mode=OneWay}"/> <Run Text="(mm)"/>
+                                </TextBlock>
+                                <TextBox Text="{Binding AjusteYAplicado, Converter={StaticResource DblNull}, UpdateSourceTrigger=LostFocus, TargetNullValue=''}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="4">
+                                <TextBlock Style="{StaticResource Etiqueta}">
+                                    <Run Text="Aplicado en"/> <Run Text="{Binding NombreEjeZ, Mode=OneWay}"/> <Run Text="(mm)"/>
+                                </TextBlock>
+                                <TextBox Text="{Binding AjusteZAplicado, Converter={StaticResource DblNull}, UpdateSourceTrigger=LostFocus, TargetNullValue=''}"/>
+                            </StackPanel>
+                            </Grid>
+                            <TextBlock Style="{StaticResource Ayuda}" Margin="0,8" Text="{Binding CoefFocoZTexto}"/>
+                            <Button Content="Aprender del historial" HorizontalAlignment="Left" Command="{Binding AprenderCoefFocoZCommand}"/>
+                        </StackPanel>
+                    </Expander>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Border Grid.Row="1" Grid.Column="2" Style="{StaticResource Tarjeta}" VerticalAlignment="Top">
+            <StackPanel>
+                <TextBlock Style="{StaticResource TituloTarjeta}" Text="Sección del cordón"/>
+                <diag:DiagramaSeccion Height="320" ModeloReferencia="{Binding ModeloReferencia}" Espesor="{Binding Espesor}"
+                                      ProfundidadObjetivo="{Binding ProfundidadObjetivo}" ProfundidadMinima="{Binding ProfundidadMinimaVigente}"
+                                      ProfundidadMaxima="{Binding ProfundidadMaximaVigente}" AnchoObjetivo="{Binding AnchoObjetivoVigente}"
+                                      ExcesoMaximo="{Binding ExcesoMaximoVigente}" CampoResaltado="{Binding CampoResaltado}"/>
+                <TextBlock Style="{StaticResource Ayuda}" Margin="0,8,0,0" Text="Al entrar en un campo se resalta su cota."/>
+            </StackPanel>
+        </Border>
+
+        <DockPanel Grid.Row="2" Grid.ColumnSpan="3" Margin="0,12,0,0">
+            <Button DockPanel.Dock="Right" Style="{StaticResource BotonPrimario}" Command="{Binding SiguienteCommand}" ToolTip="Ctrl+Enter">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Continuar a Medir"/>
+                    <TextBlock Style="{StaticResource Icono}" Text="&#xE76C;" Margin="8,0,0,0" FontSize="11"/>
+                </StackPanel>
+            </Button>
+            <StackPanel Orientation="Horizontal" Visibility="{Binding ErrorPreparar, Converter={StaticResource VisibleSi}}">
+                <TextBlock Style="{StaticResource Icono}" Text="&#xEA39;" Foreground="{DynamicResource PincelError}" Margin="0,0,8,0"/>
+                <TextBlock Text="{Binding ErrorPreparar}" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource PincelError}"/>
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</UserControl>

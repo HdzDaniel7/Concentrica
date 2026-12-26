@@ -25,15 +25,15 @@ public static class ReportePdf
 
     public static void Generar(
         string ruta, Estudio estudio, ResultadoAnalisis analisis, ResultadoNormas veredicto, bool esCircular,
-        string? carpetaEstudio = null, byte[]? render3d = null) =>
-        Construir(estudio, analisis, veredicto, esCircular, carpetaEstudio, render3d).GeneratePdf(ruta);
+        string? carpetaEstudio = null, byte[]? render3d = null, IReadOnlyList<string>? avisosCaptura = null) =>
+        Construir(estudio, analisis, veredicto, esCircular, carpetaEstudio, render3d, avisosCaptura).GeneratePdf(ruta);
 
     /// <summary>
     /// Construye el documento del reporte (sin volcarlo). Útil para generar PDF o imágenes de página.
     /// </summary>
     public static IDocument Construir(
         Estudio estudio, ResultadoAnalisis analisis, ResultadoNormas veredicto, bool esCircular,
-        string? carpetaEstudio = null, byte[]? render3d = null)
+        string? carpetaEstudio = null, byte[]? render3d = null, IReadOnlyList<string>? avisosCaptura = null)
     {
         ArgumentNullException.ThrowIfNull(estudio);
         ArgumentNullException.ThrowIfNull(analisis);
@@ -56,7 +56,7 @@ public static class ReportePdf
                     BadgeVeredicto(col, veredicto);
                     Identificacion(col, estudio, analisis, esCircular);
                     EspecificacionesSeccion(col, estudio.Especificaciones);
-                    RecomendacionSeccion(col, analisis, estudio.Ejes);
+                    RecomendacionSeccion(col, estudio, analisis, esCircular);
                     Resultados(col, analisis);
                     DetallePorCriterio(col, veredicto);
                     MasCritico(col, veredicto);
@@ -65,7 +65,7 @@ public static class ReportePdf
                         Vista3D(col, render3d);
                     if (carpetaEstudio is not null)
                         ImagenesMedicion(col, estudio, carpetaEstudio);
-                    Avisos(col, analisis.Avisos);
+                    Avisos(col, [.. avisosCaptura ?? [], .. analisis.Avisos]);
                 });
                 page.Footer().Element(PieDePagina);
             });
@@ -196,43 +196,47 @@ public static class ReportePdf
         });
     }
 
-    private static void RecomendacionSeccion(ColumnDescriptor col, ResultadoAnalisis a, EjesRobot? ejes)
+    private static void RecomendacionSeccion(ColumnDescriptor col, Estudio e, ResultadoAnalisis a, bool esCircular)
     {
         var r = a.Recomendacion;
-        bool hayCentrado = a.Radial is not null || a.Lineal is not null;
-        var (x, y) = ejes?.AEjesRobot(r.AjusteX, r.AjusteY) ?? (r.AjusteX, r.AjusteY);
+        var ejes = e.Ejes;
+        var ajuste = AjusteRecomendado.Evaluar(a, e.ModeloReferencia, esCircular, e.TieneMarcaCero ?? true, ejes);
+        static string Lateral(EjeRecomendado eje) => eje.Valor is double v ? $"{S(v)} mm" : "No aplica";
+
         Seccion(col, "3. Recomendación de ajuste del robot", c =>
         {
             c.Item().Table(t =>
             {
                 t.ColumnsDefinition(d => { d.RelativeColumn(); d.RelativeColumn(); d.RelativeColumn(); });
-                t.Cell().Element(CeldaAjuste).Column(k => Ajuste(k, $"Ajuste {ejes?.NombreX ?? "X"}",
-                    hayCentrado ? $"{S(x)} mm" : "n/a"));
-                t.Cell().Element(CeldaAjuste).Column(k => Ajuste(k, $"Ajuste {ejes?.NombreY ?? "Y"}",
-                    hayCentrado ? $"{S(y)} mm" : "n/a"));
+                t.Cell().Element(CeldaAjuste).Column(k => Ajuste(k, $"Ajuste {ejes?.NombreX ?? "X"}", Lateral(ajuste.X)));
+                t.Cell().Element(CeldaAjuste).Column(k => Ajuste(k, $"Ajuste {ejes?.NombreY ?? "Y"}", Lateral(ajuste.Y)));
                 t.Cell().Element(CeldaAjuste).Column(k => Ajuste(k, $"Ajuste {ejes?.NombreZ ?? "Z"}",
-                    r.AjusteZ is double z ? $"{S(z)} mm" : TextoDireccionZ(r.DireccionZ)));
+                    ajuste.MotivoZ.Length > 0 ? "No aplica"
+                    : r.AjusteZ is double z ? $"{S(z)} mm" : TextoDireccionZ(r.DireccionZ)));
             });
-            if (ejes is not null)
+            if (ejes is not null && ajuste.LateralPermitido)
                 c.Item().PaddingTop(4).Text(
                         $"Valores en ejes del robot (giro de {N1(ejes.AnguloGrados)}° respecto a la marca de 0°).")
                     .FontSize(8.5f).FontColor(Colors.Grey.Darken1);
-            if (a.CentradoNoResuelto)
-                c.Item().PaddingTop(4).Text("Centrado NO RESUELTO: se necesitan al menos 3 cortes en ángulos distintos.")
-                    .FontColor(Color.FromHex("#C62828")).Bold();
-            else if (!hayCentrado)
-                c.Item().PaddingTop(4).Text("Centrado: no aplica (modelo sin datum externo).")
-                    .FontColor(Tinta).Italic();
-            c.Item().PaddingTop(4).Text(t =>
-            {
-                t.Span("Enfoque Z: ").Bold();
-                t.Span(TextoDireccionZ(r.DireccionZ) + (r.AjusteZ is null ? "  (sin CoefFocoZ aprendido: solo dirección)" : ""));
-            });
-            if (r.SoloMecanico)
+
+            foreach (var (nombre, eje) in new[] { (ejes?.NombreX ?? "X", ajuste.X), (ejes?.NombreY ?? "Y", ajuste.Y) })
+                if (ajuste.LateralPermitido && eje.Detalle.Length > 0)
+                    c.Item().PaddingTop(2).Text($"{nombre}: {eje.Detalle}").FontSize(8.5f).FontColor(Colors.Grey.Darken1);
+
+            if (!ajuste.LateralPermitido)
                 c.Item().PaddingTop(4).Background(Color.FromHex("#FFF8E1")).Border(1)
                     .BorderColor(Color.FromHex("#FFCC00")).Padding(6)
-                    .Text("Predomina error mecánico o la calidad de medición no permite ajuste fino: no aplicar offset de robot.")
+                    .Text("Sin ajuste en X/Y: " + ajuste.Motivo)
                     .FontColor(Color.FromHex("#8A6D00"));
+
+            if (ajuste.MotivoZ.Length > 0)
+                c.Item().PaddingTop(4).Text("Enfoque Z: no aplica. " + ajuste.MotivoZ);
+            else
+                c.Item().PaddingTop(4).Text(t =>
+                {
+                    t.Span("Enfoque Z: ").Bold();
+                    t.Span(TextoDireccionZ(r.DireccionZ) + (r.AjusteZ is null ? "  (sin CoefFocoZ aprendido: solo dirección)" : ""));
+                });
         });
     }
 

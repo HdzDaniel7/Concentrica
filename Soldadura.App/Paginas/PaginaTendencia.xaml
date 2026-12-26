@@ -1,0 +1,15 @@
+<UserControl x:Class="Soldadura.App.Paginas.PaginaTendencia"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:Soldadura.App.Controls">
+    <DockPanel Margin="24">
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+            <TextBlock Style="{StaticResource TituloPagina}" Text="Tendencia de runout"/>
+            <TextBlock Style="{StaticResource Ayuda}" Margin="0,4,0,0"
+                       Text="Cómo cambia el runout entre puestas de la pieza actual, para prever cuándo tocará ajuste mecánico."/>
+        </StackPanel>
+        <Border Style="{StaticResource Tarjeta}">
+            <controls:TendenciaView DataContext="{Binding Tendencia}"/>
+        </Border>
+    </DockPanel>
+</UserControl>

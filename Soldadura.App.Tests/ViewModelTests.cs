@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows.Controls;
 using System.Windows.Data;
+using Soldadura.App.Controls.Diagramas;
 using Soldadura.App.Converters;
 using Soldadura.App.ViewModels;
 using Soldadura.Core.Imagen;
@@ -56,6 +57,27 @@ public sealed class ViewModelTests : IDisposable
             Profundidad = 2.0
         }).ToList()
     };
+
+    [Fact]
+    public void PuntosDiagrama_SemaforoPorCorteConMargenYListaNueva()
+    {
+        static MuestraViewModel M(int n, double profundidad) => new()
+        {
+            NumeroMuestra = n, DistanciaBordeCercano = 1, DistanciaBordeLejano = 2, Profundidad = profundidad
+        };
+        var cortes = new[] { M(1, 2.5), M(2, 2.01), M(3, 1.5), new MuestraViewModel { NumeroMuestra = 4 } };
+        var spec = new Especificaciones { ProfundidadMinima = 2.0, MargenRevision = 0.03 };
+        var objetivo = new GeometriaObjetivo { ProfundidadObjetivo = 2.0, Espesor = 5.0 };
+
+        var puntos = MainViewModel.ConstruirPuntos(cortes, cortes[1], conDatum: true, spec, objetivo);
+
+        Assert.Equal(new[] { EstadoPunto.Ok, EstadoPunto.Revisar, EstadoPunto.Fuera, EstadoPunto.SinDatos },
+            puntos.Select(p => p.Estado));
+        Assert.Equal(1.5, puntos[0].Posicion);
+        Assert.True(puntos[1].Seleccionado);
+        Assert.NotSame(puntos, MainViewModel.ConstruirPuntos(cortes, null, true, spec, objetivo));
+        Assert.True(double.IsNaN(MainViewModel.ConstruirPuntos(cortes, null, false, spec, objetivo)[0].Posicion));
+    }
 
     [Theory]
     [InlineData(new double[0], 0)]

@@ -1,0 +1,27 @@
+<UserControl x:Class="Soldadura.App.Paginas.Semaforo"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Icono del veredicto: forma y color, nunca solo color. -->
+    <TextBlock FontSize="{Binding FontSize, RelativeSource={RelativeSource AncestorType=UserControl}}">
+        <TextBlock.Style>
+            <Style TargetType="TextBlock" BasedOn="{StaticResource Icono}">
+                <Setter Property="Text" Value="&#xE946;"/>
+                <Setter Property="Foreground" Value="{DynamicResource PincelTextoSecundario}"/>
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding Resultados.Veredicto}" Value="Pasa">
+                        <Setter Property="Text" Value="&#xE73E;"/>
+                        <Setter Property="Foreground" Value="{DynamicResource PincelOk}"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Resultados.Veredicto}" Value="Revisar">
+                        <Setter Property="Text" Value="&#xE7BA;"/>
+                        <Setter Property="Foreground" Value="{DynamicResource PincelAviso}"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Resultados.Veredicto}" Value="NoPasa">
+                        <Setter Property="Text" Value="&#xEA39;"/>
+                        <Setter Property="Foreground" Value="{DynamicResource PincelError}"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </TextBlock.Style>
+    </TextBlock>
+</UserControl>

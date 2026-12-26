@@ -16,6 +16,10 @@ public partial class MainViewModel
     [ObservableProperty] private ResumenEstudio? _historialSeleccionado;
     [ObservableProperty] private string _filtroHistorial = "";
 
+    [ObservableProperty] private bool _cargandoHistorial;
+    /// <summary>Carpetas que no se pudieron leer; vacío si todo se leyó.</summary>
+    [ObservableProperty] private string _avisoHistorial = "";
+
     partial void OnFiltroHistorialChanged(string value) => Reiniciar(_relojFiltro);
 
     /// <summary>Todas las palabras deben aparecer en pieza, zona, puesta o fecha.</summary>
@@ -48,7 +52,9 @@ public partial class MainViewModel
     {
         int peticion = ++_peticionHistorial;
         string raiz = RaizHistorial;
-        if (string.IsNullOrWhiteSpace(raiz)) { Historial.Clear(); return; }
+        AvisoHistorial = "";
+        if (string.IsNullOrWhiteSpace(raiz)) { Historial.Clear(); CargandoHistorial = false; return; }
+        CargandoHistorial = true;
         try
         {
             var lista = await Task.Run(() => _repo.Listar(raiz));
@@ -59,9 +65,13 @@ public partial class MainViewModel
 
             int ilegibles = _repo.CarpetasIlegibles.Count;
             if (ilegibles > 0)
-                Notificar($"{ilegibles} carpeta(s) del historial no se pudieron leer: {string.Join(", ", _repo.CarpetasIlegibles.Take(3))}", NivelMensaje.Aviso);
+            {
+                AvisoHistorial = $"{ilegibles} carpeta(s) del historial no se pudieron leer: {string.Join(", ", _repo.CarpetasIlegibles.Take(3))}";
+                Notificar(AvisoHistorial, NivelMensaje.Aviso);
+            }
         }
         catch (Exception ex) { Notificar($"No se pudo leer el historial: {Explicar(ex)}", NivelMensaje.Error); }
+        finally { if (peticion == _peticionHistorial) CargandoHistorial = false; }
     }
 
     [RelayCommand]

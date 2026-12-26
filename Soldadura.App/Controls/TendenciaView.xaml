@@ -7,18 +7,17 @@
 
         <!-- Botón de análisis + estado -->
         <StackPanel DockPanel.Dock="Top" Margin="0,0,0,6">
-            <Button Content="Analizar tendencia de runout"
-                    Command="{Binding AnalizarTendenciaCommand}"
-                    Padding="8,3" FontWeight="Bold"/>
-            <TextBlock Text="{Binding Estado}" Foreground="{DynamicResource PincelTextoSecundario}" FontSize="11"
+            <Button Content="Actualizar" HorizontalAlignment="Left"
+                    Command="{Binding AnalizarTendenciaCommand}"/>
+            <TextBlock Text="{Binding Estado}" Foreground="{DynamicResource PincelTextoSecundario}" FontSize="12"
                        TextWrapping="Wrap" Margin="0,4,0,0"/>
         </StackPanel>
 
         <!-- Tabla de puntos (abajo) -->
-        <DataGrid DockPanel.Dock="Bottom" MaxHeight="150"
+        <DataGrid DockPanel.Dock="Bottom" MaxHeight="180" IsTabStop="True"
                   ItemsSource="{Binding Puntos}"
                   AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
-                  Margin="0,6,0,0" FontSize="11">
+                  Margin="0,6,0,0" FontSize="12">
             <DataGrid.Style>
                 <!-- Sin datos no se muestra la tabla vacía -->
                 <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
@@ -31,13 +30,13 @@
             </DataGrid.Style>
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Puesta"
-                                    Binding="{Binding NumeroPuesta}" Width="55"/>
+                                    Binding="{Binding NumeroPuesta}" Width="80"/>
                 <DataGridTextColumn Header="Fecha"
-                                    Binding="{Binding Fecha, StringFormat=yyyy-MM-dd}" Width="85"/>
+                                    Binding="{Binding Fecha, StringFormat=yyyy-MM-dd}" Width="112"/>
                 <DataGridTextColumn Header="Runout (mm)"
-                                    Binding="{Binding Runout, StringFormat=N3}" Width="82"/>
+                                    Binding="{Binding Runout, StringFormat=N3}" Width="*"/>
                 <DataGridTextColumn Header="Descentrado (mm)"
-                                    Binding="{Binding Descentrado, StringFormat=N3}" Width="100"/>
+                                    Binding="{Binding Descentrado, StringFormat=N3}" Width="*"/>
                 <DataGridTextColumn Header="Fracc. corr."
                                     Binding="{Binding FraccionCorregible, StringFormat=P0}" Width="*"/>
             </DataGrid.Columns>
@@ -52,7 +51,7 @@
 
             <TextBlock Grid.Row="0" Text="{Binding Resumen}"
                        TextWrapping="Wrap" Margin="0,0,0,6"
-                       FontStyle="Italic" Foreground="{DynamicResource PincelTextoPrimario}" FontSize="11"/>
+                       FontStyle="Italic" Foreground="{DynamicResource PincelTextoPrimario}" FontSize="12"/>
 
             <Border Grid.Row="1" BorderBrush="{DynamicResource PincelBorde}" BorderThickness="1" Margin="2">
                 <diag:GraficoTendencia Puntos="{Binding Puntos}"

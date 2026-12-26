@@ -10,7 +10,6 @@ namespace Soldadura.App.ViewModels;
 /// <summary>Navegación, mensajes, tema, ventanas auxiliares y geometría de la ventana.</summary>
 public partial class MainViewModel
 {
-    private DiagramaEjesWindow? _ventanaEjes;
     private ModelosReferenciaWindow? _ventanaModelos;
 
     // ── Páginas ──────────────────────────────────────────────────────────────────
@@ -83,7 +82,7 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(TexToTema))]
     private bool _temaOscuro;
 
-    public string TexToTema => TemaOscuro ? "☀ Claro" : "🌙 Oscuro";
+    public string TexToTema => TemaOscuro ? "Tema claro" : "Tema oscuro";
 
     [RelayCommand]
     private void CambiarTema()
@@ -105,18 +104,6 @@ public partial class MainViewModel
     // ── Ventanas de ayuda ────────────────────────────────────────────────────────
 
     [RelayCommand]
-    private void VerDiagramaEjes()
-    {
-        if (_ventanaEjes is { IsVisible: true })
-        {
-            _ventanaEjes.Activate();
-            return;
-        }
-        _ventanaEjes = new DiagramaEjesWindow { DataContext = this };
-        _ventanaEjes.Show();
-    }
-
-    [RelayCommand]
     private void VerModelosReferencia()
     {
         if (_ventanaModelos is { IsVisible: true })
@@ -124,7 +111,7 @@ public partial class MainViewModel
             _ventanaModelos.Activate();
             return;
         }
-        _ventanaModelos = new ModelosReferenciaWindow();
+        _ventanaModelos = new ModelosReferenciaWindow { Owner = Application.Current?.MainWindow };
         _ventanaModelos.Show();
     }
 

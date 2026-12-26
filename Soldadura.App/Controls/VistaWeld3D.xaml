@@ -37,23 +37,26 @@
 
         <!-- Leyenda (visible cuando hay datos) -->
         <Border HorizontalAlignment="Left" VerticalAlignment="Bottom"
-                Margin="8" Padding="8,6" Background="#99000020" CornerRadius="4"
+                Margin="8" Padding="8,4" Background="{DynamicResource PincelSobreLienzo}" CornerRadius="8"
                 Visibility="{Binding HayDatos, Converter={StaticResource BoolToVis}}">
             <StackPanel>
-                <TextBlock Text="Semáforo (penetración)" Foreground="White"
+                <ScrollViewer MaxHeight="220" VerticalScrollBarVisibility="Auto"
+                              Visibility="{Binding IsChecked, ElementName=verLeyenda, Converter={StaticResource BoolToVis}}">
+            <StackPanel>
+                <TextBlock Text="Semáforo (penetración)" Foreground="{DynamicResource PincelTextoLienzo}"
                            FontSize="11" FontWeight="Bold" Margin="0,0,0,4"/>
                 <StackPanel Visibility="{Binding HayLimitesProfundidad, Converter={StaticResource BoolToVis}}">
                     <StackPanel Orientation="Horizontal">
                         <Ellipse Width="10" Height="10" Fill="{StaticResource PincelPasa}" Margin="0,0,5,0"/>
-                        <TextBlock Text="{Binding LeyendaPasa}" Foreground="White" FontSize="11"/>
+                        <TextBlock Text="{Binding LeyendaPasa}" Foreground="{DynamicResource PincelTextoLienzo}" FontSize="11"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,2">
                         <Ellipse Width="10" Height="10" Fill="{StaticResource PincelRevisar}" Margin="0,0,5,0"/>
-                        <TextBlock Text="{Binding LeyendaRevisar}" Foreground="White" FontSize="11"/>
+                        <TextBlock Text="{Binding LeyendaRevisar}" Foreground="{DynamicResource PincelTextoLienzo}" FontSize="11"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal">
                         <Ellipse Width="10" Height="10" Fill="{StaticResource PincelNoPasa}" Margin="0,0,5,0"/>
-                        <TextBlock Text="{Binding LeyendaNoPasa}" Foreground="White" FontSize="11"/>
+                        <TextBlock Text="{Binding LeyendaNoPasa}" Foreground="{DynamicResource PincelTextoLienzo}" FontSize="11"/>
                     </StackPanel>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal">
@@ -68,44 +71,47 @@
                         </Style>
                     </StackPanel.Style>
                     <Ellipse Width="10" Height="10" Fill="{StaticResource PincelSinLimite}" Margin="0,0,5,0"/>
-                    <TextBlock Text="Sin límites de profundidad definidos" Foreground="White" FontSize="11"/>
+                    <TextBlock Text="Sin límites de profundidad definidos" Foreground="{DynamicResource PincelTextoLienzo}" FontSize="11"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,2">
                     <Ellipse Width="10" Height="10" Fill="{StaticResource PincelCoronaNeutral}" Margin="0,0,5,0"/>
-                    <TextBlock Text="Cúpula de corona (exceso, brillante)" Foreground="White" FontSize="11"/>
+                    <TextBlock Text="Cúpula de corona (exceso, brillante)" Foreground="{DynamicResource PincelTextoLienzo}" FontSize="11"/>
                 </StackPanel>
-                <Separator Margin="0,4" Background="#44FFFFFF"/>
-                <TextBlock Text="Geometría de referencia" Foreground="White"
+                <Separator Margin="0,4" Background="{DynamicResource PincelBorde}"/>
+                <TextBlock Text="Geometría de referencia" Foreground="{DynamicResource PincelTextoLienzo}"
                            FontSize="11" FontWeight="Bold" Margin="0,0,0,4"/>
                 <StackPanel Orientation="Horizontal">
                     <Ellipse Width="10" Height="10" Fill="{StaticResource PincelAnilloRef}"
-                             Margin="0,0,5,0" Stroke="White" StrokeThickness="0.5"/>
-                    <TextBlock Text="Anillo radio objetivo / plano profundidad objetivo" Foreground="White" FontSize="11"/>
+                             Margin="0,0,5,0" Stroke="{DynamicResource PincelTextoLienzo}" StrokeThickness="0.5"/>
+                    <TextBlock Text="Anillo radio objetivo / plano profundidad objetivo" Foreground="{DynamicResource PincelTextoLienzo}" FontSize="11"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,2">
                     <Rectangle Width="10" Height="4" Fill="{StaticResource PincelSuperficie}" Margin="0,0,5,0" Opacity="0.6"/>
-                    <TextBlock Text="Plano de superficie translúcido (z=0)" Foreground="White" FontSize="11"/>
+                    <TextBlock Text="Plano de superficie translúcido (z=0)" Foreground="{DynamicResource PincelTextoLienzo}" FontSize="11"/>
                 </StackPanel>
-                <Separator Margin="0,4" Background="#44FFFFFF"/>
-                <TextBlock Text="Concentricidad" Foreground="White"
+                <Separator Margin="0,4" Background="{DynamicResource PincelBorde}"/>
+                <TextBlock Text="Concentricidad" Foreground="{DynamicResource PincelTextoLienzo}"
                            FontSize="11" FontWeight="Bold" Margin="0,0,0,4"/>
                 <StackPanel Orientation="Horizontal" Margin="0,2">
                     <Ellipse Width="10" Height="10" Fill="{StaticResource PincelCentroIdeal}" Margin="0,0,5,0"/>
-                    <TextBlock Text="Centro ideal (origen)" Foreground="White" FontSize="11"/>
+                    <TextBlock Text="Centro ideal (origen)" Foreground="{DynamicResource PincelTextoLienzo}" FontSize="11"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,2">
                     <Ellipse Width="10" Height="10" Fill="{StaticResource PincelCentroReal}" Margin="0,0,5,0"/>
-                    <TextBlock Text="Centro real medido" Foreground="White" FontSize="11"/>
+                    <TextBlock Text="Centro real medido" Foreground="{DynamicResource PincelTextoLienzo}" FontSize="11"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal">
                     <Ellipse Width="10" Height="10" Fill="{StaticResource PincelVectorAjuste}" Margin="0,0,5,0"/>
-                    <TextBlock Text="Vector ajuste X/Y" Foreground="White" FontSize="11"/>
+                    <TextBlock Text="Vector ajuste X/Y" Foreground="{DynamicResource PincelTextoLienzo}" FontSize="11"/>
                 </StackPanel>
+            </StackPanel>
+                </ScrollViewer>
+                <CheckBox x:Name="verLeyenda" Content="Leyenda" Foreground="{DynamicResource PincelTextoLienzo}"/>
             </StackPanel>
         </Border>
 
         <!-- Vistas de cámara -->
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8"
+        <WrapPanel HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8"
                     Visibility="{Binding HayDatos, Converter={StaticResource BoolToVis}}">
             <Button Content="Isométrica" Click="OnIsometrica" Padding="8,3" Margin="0,0,4,0"
                     ToolTip="Vista en perspectiva 3/4"/>
@@ -115,12 +121,12 @@
                     ToolTip="Vista de canto, para ver la penetración"/>
             <Button Content="Ajustar" Click="OnAjustar" Padding="8,3"
                     ToolTip="Encuadrar la pieza sin cambiar el ángulo de vista"/>
-        </StackPanel>
+        </WrapPanel>
 
         <!-- Mensaje de estado cuando no hay datos -->
         <TextBlock Text="{Binding MensajeEstado}"
                    HorizontalAlignment="Center" VerticalAlignment="Center"
-                   Foreground="#CCFFFFFF" FontSize="14" Margin="16"
+                   Foreground="{DynamicResource PincelTextoLienzo}" FontSize="14" Margin="16"
                    TextWrapping="Wrap" TextAlignment="Center"
                    Visibility="{Binding HayMensaje, Converter={StaticResource BoolToVis}}"/>
     </Grid>
