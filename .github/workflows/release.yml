@@ -1,0 +1,27 @@
+# Al subir una etiqueta vX.Y.Z publica el ZIP descargable en Releases.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test Soldadura.Tests -c Release
+      - name: Publicar
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          ./publish.ps1 -Zip -Version $version
+          gh release create $env:GITHUB_REF_NAME (Get-Item publish/*.zip).FullName --title "Concentrica $version" --generate-notes
+          if ($LASTEXITCODE -ne 0) { exit 1 }
