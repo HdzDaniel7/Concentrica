@@ -99,6 +99,37 @@ public sealed class PerfilRepositorio
         return nombres;
     }
 
+    /// <summary>Cambia el nombre de una plantilla. Rechaza nombres que ya use otra (sin distinguir mayúsculas).</summary>
+    public void Renombrar(string raiz, string nombre, string nuevoNombre)
+    {
+        nuevoNombre = nuevoNombre?.Trim() ?? "";
+        if (nuevoNombre.Length == 0) throw new ArgumentException("Escribe el nombre nuevo.");
+        string origen = Buscar(raiz, nombre)
+            ?? throw new FileNotFoundException($"No existe la plantilla «{nombre}».", RutaArchivo(raiz, nombre));
+        if (Listar(raiz).Any(n => n != nombre && string.Equals(n, nuevoNombre, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException($"Ya hay una plantilla llamada «{nuevoNombre}».");
+
+        var perfil = Leer(origen) ?? throw new InvalidDataException($"El archivo de perfil estaba vacío: {origen}");
+        perfil.Nombre = nuevoNombre;
+
+        string baseRuta = RutaArchivo(raiz, nuevoNombre);
+        string destino = baseRuta;
+        for (int i = 2; File.Exists(destino) && !string.Equals(destino, origen, StringComparison.OrdinalIgnoreCase); i++)
+            destino = $"{baseRuta[..^".json".Length]}_{i}.json";
+
+        ArchivoSeguro.EscribirTexto(destino, JsonSerializer.Serialize(perfil, _opciones));
+        if (string.Equals(destino, origen, StringComparison.OrdinalIgnoreCase)) return;
+        try
+        {
+            File.Delete(origen);
+        }
+        catch
+        {
+            File.Delete(destino);
+            throw;
+        }
+    }
+
     /// <summary>Elimina la plantilla con ese nombre. No lanza si no existe.</summary>
     public void Eliminar(string raiz, string nombre)
     {

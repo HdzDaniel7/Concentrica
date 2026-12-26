@@ -343,4 +343,77 @@ public sealed class ViewModelTests : IDisposable
         hilo.Join();
         Assert.Null(fallo);
     }
+
+    // ── Herramientas y renombrado ──
+
+    [Fact]
+    public async Task Herramientas_NoCambianElEstudioNiElResultado()
+    {
+        var vm = CrearVm();
+        vm.CargarEjemploCommand.Execute(null);
+        string antes = EstudioJson.Guardar(vm.ConstruirEstudioActual());
+        string resultado = vm.Resultado;
+
+        vm.PaginaActual = Pagina.Herramientas;
+        var h = vm.Herramientas;
+        h.Inclinacion.TamanoReal = "0,9";
+        h.Inclinacion.TamanoMedido = "1";
+        h.Estimar.Actualizar();
+        h.Estimar.Entrada = "45";
+        await h.Capacidad.CalcularAsync();
+        await h.Comparar.CompararAsync();
+
+        Assert.NotEmpty(h.Inclinacion.Filas);
+        Assert.Contains("estimado", h.Estimar.Posicion);
+        Assert.Equal(24, h.Estimar.Filas.Count);
+        Assert.Equal(antes, EstudioJson.Guardar(vm.ConstruirEstudioActual()));
+        Assert.Equal(resultado, vm.Resultado);
+        Assert.False(vm.HayCambios);
+    }
+
+    [Fact]
+    public void RenombrarEstudioAbierto_RechazaConCambiosYActualizaLaCarpeta()
+    {
+        var vm = CrearVm();
+        string raiz = Path.Combine(_carpeta, "historial");
+        var repo = new EstudioRepositorio();
+        string carpeta = repo.Guardar(raiz, EstudioDePrueba());
+        vm.RaizHistorial = raiz;
+        // Sin Dispatcher el refresco asíncrono cambiaría de hilo: la fila se agrega a mano.
+        vm.Historial.Add(repo.Listar(raiz).Single());
+        vm.HistorialSeleccionado = vm.Historial.Single();
+        vm.AbrirEstudioCommand.Execute(null);
+
+        vm.EmpezarRenombrarCommand.Execute(null);
+        vm.RenombrarId = "B7";
+        vm.ZonaPieza = "cambio";
+        vm.ConfirmarRenombrarCommand.Execute(null);
+        Assert.NotEmpty(vm.RenombrarError);
+        Assert.True(Directory.Exists(carpeta));
+
+        vm.ZonaPieza = "";
+        _dialogos.Respuesta = RespuestaDialogo.Si;
+        Assert.True(vm.ConfirmarDescartarCambios()); // guarda en este mismo hilo
+        vm.EmpezarRenombrarCommand.Execute(null);
+        vm.RenombrarId = "B7";
+        vm.ConfirmarRenombrarCommand.Execute(null);
+
+        Assert.Equal("", vm.RenombrarError);
+        Assert.Equal("B7", vm.IdPieza);
+        Assert.Equal(Path.Combine(raiz, "B7", "Puesta3_2026-01-02"), vm.CarpetaActual);
+        Assert.False(vm.HayCambios);
+        // El historial se relee en segundo plano: esperar antes de borrar la carpeta temporal.
+        Assert.True(SpinWait.SpinUntil(() => !vm.CargandoHistorial, TimeSpan.FromSeconds(10)));
+    }
+
+    [Fact]
+    public void TamanoTexto_SeGuardaYVuelveANormal()
+    {
+        var vm = CrearVm();
+        vm.CambiarTamanoTextoCommand.Execute(null);
+        Assert.Equal(1.15, CrearVm().EscalaTexto);
+        vm.CambiarTamanoTextoCommand.Execute(null);
+        vm.CambiarTamanoTextoCommand.Execute(null);
+        Assert.Equal(1.0, vm.EscalaTexto);
+    }
 }

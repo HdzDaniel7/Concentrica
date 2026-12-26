@@ -37,10 +37,35 @@ public partial class MainWindow : Window
             if (vm.Ocupado || !vm.ConfirmarDescartarCambios()) e.Cancel = true;
             else vm.RecordarVentana(this);
         };
-        SizeChanged += (_, e) => AjustarRiel(e.NewSize.Width);
+        desplazarTodo.SizeChanged += (_, _) => AjustarEscala();
         PreviewKeyDown += AlTeclear;
         AjustarRiel(Width);
+        AjustarEscala();
         Mostrar(vm.PaginaActual);
+    }
+
+    /// <summary>Tamaño lógico mínimo del contenido; por debajo aparecen barras de desplazamiento.</summary>
+    private const double AnchoMinimo = 1000, AltoMinimo = 590;
+    /// <summary>Grosor de las barras (estilo ScrollBar de Controles.xaml).</summary>
+    private const double GrosorBarra = 10;
+
+    private void AjustarEscala()
+    {
+        double s = _vm.EscalaTexto;
+        escala.ScaleX = escala.ScaleY = s;
+        double ancho = desplazarTodo.ActualWidth, alto = desplazarTodo.ActualHeight;
+        if (ancho <= 0 || alto <= 0) return;
+
+        // Las barras se deciden aquí: con «Auto» pueden quedarse puestas al encoger la ventana.
+        bool horizontal = ancho / s < AnchoMinimo;
+        bool vertical = (alto - (horizontal ? GrosorBarra : 0)) / s < AltoMinimo;
+        horizontal = horizontal || (ancho - (vertical ? GrosorBarra : 0)) / s < AnchoMinimo;
+        desplazarTodo.HorizontalScrollBarVisibility = horizontal ? ScrollBarVisibility.Visible : ScrollBarVisibility.Disabled;
+        desplazarTodo.VerticalScrollBarVisibility = vertical ? ScrollBarVisibility.Visible : ScrollBarVisibility.Disabled;
+
+        raiz.Width = Math.Max(Math.Floor((ancho - (vertical ? GrosorBarra : 0)) / s), AnchoMinimo);
+        raiz.Height = Math.Max(Math.Floor((alto - (horizontal ? GrosorBarra : 0)) / s), AltoMinimo);
+        AjustarRiel(raiz.Width);
     }
 
     private void AjustarRiel(double ancho)
@@ -53,6 +78,7 @@ public partial class MainWindow : Window
     private void AlCambiar(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(MainViewModel.PaginaActual)) Mostrar(_vm.PaginaActual);
+        else if (e.PropertyName == nameof(MainViewModel.EscalaTexto)) AjustarEscala();
     }
 
     private void Mostrar(Pagina pagina)
@@ -67,6 +93,7 @@ public partial class MainWindow : Window
                 Pagina.Medir => new PaginaMedir(),
                 Pagina.Resultados => new PaginaResultados(),
                 Pagina.Tendencia => new PaginaTendencia(),
+                Pagina.Herramientas => new PaginaHerramientas(),
                 _ => new PaginaEstudios()
             };
             _paginas[pagina] = vista;
@@ -76,6 +103,7 @@ public partial class MainWindow : Window
             control.Visibility = clave == pagina ? Visibility.Visible : Visibility.Collapsed;
 
         if (pagina == Pagina.Tendencia) _vm.Tendencia.AnalizarTendenciaCommand.Execute(null);
+        if (pagina == Pagina.Herramientas) _vm.ActualizarHerramientas();
         if (vista is PaginaMedir medir) Dispatcher.BeginInvoke(medir.EnfocarVisor, DispatcherPriority.Input);
     }
 
@@ -143,5 +171,21 @@ public partial class MainWindow : Window
     {
         panelAyuda.Visibility = Visibility.Collapsed;
         _focoAntesDeAyuda?.Focus();
+    }
+}
+
+/// <summary>Desplaza la ventana entera solo si no cabe; si cabe, no se queda con teclas ni rueda.</summary>
+public sealed class DesplazadorVentana : ScrollViewer
+{
+    private bool HaceFalta => ScrollableWidth > 0.5 || ScrollableHeight > 0.5;
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        if (HaceFalta) base.OnKeyDown(e);
+    }
+
+    protected override void OnMouseWheel(MouseWheelEventArgs e)
+    {
+        if (HaceFalta) base.OnMouseWheel(e);
     }
 }

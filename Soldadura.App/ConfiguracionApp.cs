@@ -79,4 +79,7 @@ internal sealed class ConfiguracionApp
         double y = Math.Clamp(ventana.Y, pantalla.Top, pantalla.Bottom - alto);
         return new Rect(x, y, ancho, alto);
     }
+
+    /// <summary>Escala de toda la ventana: 1, 1.15 o 1.3.</summary>
+    public double TamanoTexto { get; set; } = 1.0;
 }

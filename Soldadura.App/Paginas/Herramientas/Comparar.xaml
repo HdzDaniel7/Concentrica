@@ -1,0 +1,71 @@
+<UserControl x:Class="Soldadura.App.Paginas.Herramientas.Comparar"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:diag="clr-namespace:Soldadura.App.Controls.Diagramas">
+    <StackPanel>
+        <TextBlock Style="{StaticResource TituloTarjeta}" Text="Comparar puestas" Margin="0"/>
+        <TextBlock Style="{StaticResource Etiqueta}" Text="Comparar el estudio actual con (busca por pieza, puesta, fecha o zona)"/>
+        <TextBox Text="{Binding Filtro, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Buscar estudio para comparar"/>
+        <ListBox ItemsSource="{Binding Candidatos}" SelectedItem="{Binding Elegido}" IsSynchronizedWithCurrentItem="False"
+                 MaxHeight="112" MinHeight="40" Margin="0,4,0,8" AutomationProperties.Name="Estudios para comparar">
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <TextBlock>
+                        <Run Text="{Binding IdPieza, Mode=OneWay}" FontWeight="SemiBold"/>
+                        <Run Text="· puesta"/> <Run Text="{Binding NumeroPuesta, Mode=OneWay}"/>
+                        <Run Text="·"/> <Run Text="{Binding Fecha, Mode=OneWay, StringFormat=yyyy-MM-dd}"/>
+                        <Run Text="{Binding ZonaPieza, Mode=OneWay}"/>
+                    </TextBlock>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+
+        <TextBlock Text="{Binding Mensaje}" TextWrapping="Wrap" Visibility="{Binding Mensaje, Converter={StaticResource VisibleSi}}"/>
+
+        <StackPanel Visibility="{Binding Filas.Count, Converter={StaticResource VisibleSi}}">
+            <Border Background="{DynamicResource PincelAvisoSuave}" Padding="12,8" CornerRadius="6" Margin="0,0,0,8"
+                    Visibility="{Binding Aviso, Converter={StaticResource VisibleSi}}">
+                <TextBlock Text="{Binding Aviso}" TextWrapping="Wrap"/>
+            </Border>
+            <TextBlock TextWrapping="Wrap"><Run Text="Actual:" FontWeight="SemiBold"/> <Run Text="{Binding EtiquetaActual, Mode=OneWay}"/></TextBlock>
+            <TextBlock TextWrapping="Wrap"><Run Text="Comparada:" FontWeight="SemiBold"/> <Run Text="{Binding EtiquetaOtra, Mode=OneWay}"/></TextBlock>
+            <TextBlock Style="{StaticResource Ayuda}" Margin="0,4,0,8"
+                       Text="Medidas en mm. Diferencia = actual − comparada; «mejoró» significa que la actual está mejor. En penetración es mejor quien queda más cerca del objetivo."/>
+            <DataGrid ItemsSource="{Binding Filas}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                      CanUserSortColumns="False" HeadersVisibility="Column" AutomationProperties.Name="Tabla comparativa">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Medida" Binding="{Binding Nombre}" Width="2*"/>
+                    <DataGridTextColumn Header="Actual" Binding="{Binding Actual}" Width="*"/>
+                    <DataGridTextColumn Header="Comparada" Binding="{Binding Otra}" Width="*"/>
+                    <DataGridTextColumn Header="Diferencia" Binding="{Binding Diferencia}" Width="*"/>
+                    <DataGridTextColumn Header="Cambio" Binding="{Binding Palabra}" Width="*">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Cambio}" Value="Mejoro">
+                                        <Setter Property="Foreground" Value="{DynamicResource PincelOk}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Cambio}" Value="Empeoro">
+                                        <Setter Property="Foreground" Value="{DynamicResource PincelError}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <StackPanel Margin="0,12,0,0" Visibility="{Binding HayCurvas, Converter={StaticResource BoolToVis}}">
+                <WrapPanel Margin="0,0,0,8">
+                    <Line X2="28" Stroke="{DynamicResource PincelCordonDiagrama}" StrokeThickness="3" VerticalAlignment="Center"/>
+                    <TextBlock Text="Actual (línea continua)" Margin="6,0,20,0"/>
+                    <Line X2="28" Stroke="{DynamicResource PincelPrimario}" StrokeThickness="2" StrokeDashArray="4 3" VerticalAlignment="Center"/>
+                    <TextBlock Text="Comparada (línea discontinua)" Margin="6,0,0,0"/>
+                </WrapPanel>
+                <diag:DiagramaPolar Height="360" Ajuste="{Binding AjusteActual}" AjusteComparacion="{Binding AjusteOtro}"
+                                    Tolerancia="{Binding Tolerancia}" MostrarEjes="False"/>
+            </StackPanel>
+        </StackPanel>
+    </StackPanel>
+</UserControl>
