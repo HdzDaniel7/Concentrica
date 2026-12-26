@@ -17,6 +17,9 @@ internal static class Visor3DColores
     /// <summary>Muestra fuera de tolerancia.</summary>
     public static readonly Color NoPasa     = Color.FromRgb(0xFF, 0x3B, 0x30);  // rojo
 
+    /// <summary>Nugget sin límites de profundidad definidos (no hay veredicto que mostrar).</summary>
+    public static readonly Color SinLimite  = Color.FromRgb(0x9F, 0xB3, 0xC8);  // azul gris
+
     // ── Geometría de referencia ──────────────────────────────────────────────────
     /// <summary>Anillo objetivo (radio ideal).</summary>
     public static readonly Color AnilloRef  = Color.FromRgb(0x88, 0x88, 0x99);  // gris azulado
