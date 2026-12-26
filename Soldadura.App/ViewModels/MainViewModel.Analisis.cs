@@ -1,4 +1,3 @@
-using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Soldadura.Core.Analisis;
@@ -12,16 +11,6 @@ public partial class MainViewModel
 {
     /// <summary>Resultado en texto plano (para copiar).</summary>
     [ObservableProperty] private string _resultado = "";
-
-    // --- Badge de veredicto ---
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HayVeredicto))]
-    private string _veredictoTexto = "";
-
-    [ObservableProperty] private Brush _veredictoFondo = Brushes.Transparent;
-    [ObservableProperty] private Brush _veredictoTextColor = Brushes.Transparent;
-
-    public bool HayVeredicto => !string.IsNullOrEmpty(VeredictoTexto);
 
     [RelayCommand]
     private void Analizar() => AnalizarAhora();
@@ -53,7 +42,6 @@ public partial class MainViewModel
             var (estudio, analisis, veredicto, avisos) = CalcularAnalisis();
             Resultados.Mostrar(estudio, analisis, veredicto, avisos);
             Resultado = Resultados.ATexto();
-            ActualizarBadge(veredicto.VeredictoGlobal);
             Visor3D.Actualizar(estudio.Muestras, analisis, estudio.Objetivo!, estudio.Especificaciones,
                 Resultados.AjusteFinoPermitido);
         }
@@ -69,7 +57,6 @@ public partial class MainViewModel
     {
         Resultados.Limpiar(mensaje);
         Resultado = mensaje;
-        VeredictoTexto = "";
         Visor3D.Limpiar();
     }
 
@@ -137,22 +124,5 @@ public partial class MainViewModel
         ResultadosListos = Resultados.HayResultados;
         ResumenResultados = Resultados.VeredictoTitulo;
         ActualizarDiagramas();
-    }
-
-    private void ActualizarBadge(Veredicto veredicto)
-    {
-        (VeredictoTexto, VeredictoFondo, VeredictoTextColor) = veredicto switch
-        {
-            Veredicto.Pasa    => ("✔  PASA",    Pincel(0x27, 0xAE, 0x60), Brushes.White),
-            Veredicto.Revisar => ("⚠  REVISAR", Pincel(0xF3, 0x9C, 0x12), Brushes.White),
-            _                 => ("✖  NO PASA", Pincel(0xC0, 0x39, 0x2B), Brushes.White)
-        };
-
-        static Brush Pincel(byte r, byte g, byte b)
-        {
-            var p = new SolidColorBrush(Color.FromRgb(r, g, b));
-            p.Freeze();
-            return p;
-        }
     }
 }

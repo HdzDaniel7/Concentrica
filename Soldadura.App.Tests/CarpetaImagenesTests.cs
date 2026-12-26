@@ -127,7 +127,7 @@ public sealed class CarpetaImagenesTests : IDisposable
     [InlineData(true, true)] [InlineData(false, true)] [InlineData(true, false)]
     public async Task CarpetaVaciaConGemelaEnOneDrive_OfreceLaQueTieneImagenes(bool vaciaEnOneDrive, bool acepta)
     {
-        string local = Carpeta("Desktop", "B CORTADA D"), nube = Carpeta("OneDrive", "Desktop", "B CORTADA D");
+        string local = Carpeta("Desktop", "Cortes"), nube = Carpeta("OneDrive", "Desktop", "Cortes");
         string foto = Imagen(vaciaEnOneDrive ? local : nube, "corte.jpg");
         _visor.RaicesUsuario = (Carpeta(), Carpeta("OneDrive"));
         _dialogos.RespuestaConfirmar = acepta;

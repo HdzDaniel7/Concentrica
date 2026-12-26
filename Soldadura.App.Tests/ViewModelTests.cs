@@ -21,7 +21,7 @@ internal sealed class DialogosFalsos : IDialogos
     public RespuestaDialogo PreguntarSiNoCancelar(string mensaje, string titulo) { Preguntas++; return Respuesta; }
     public bool RespuestaConfirmar = true;
     public string UltimaConfirmacion = "";
-    public bool Confirmar(string mensaje, string titulo) { UltimaConfirmacion = mensaje; return RespuestaConfirmar; }
+    public bool Confirmar(string mensaje, string titulo, bool noPorDefecto) { UltimaConfirmacion = mensaje; return RespuestaConfirmar; }
     public string? Carpeta;
     public string[] Archivos = [];
     public string? ElegirCarpeta(string titulo, string? carpetaInicial) => Carpeta;
@@ -268,7 +268,7 @@ public sealed class ViewModelTests : IDisposable
         vm.Muestras[0].DistanciaBordeLejano = 0.5;
         vm.AnalizarCommand.Execute(null);
         Assert.False(vm.Resultados.HayResultados);
-        Assert.False(vm.HayVeredicto);
+        Assert.False(vm.Resultados.HayResultados);
         Assert.Contains("corte #1", vm.Resultados.MensajeSinResultados);
         Assert.True(vm.Muestras[0].TieneProblema);
     }

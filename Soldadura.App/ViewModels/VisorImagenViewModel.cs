@@ -222,10 +222,7 @@ public partial class VisorImagenViewModel : ObservableObject
         AplicarPerfil(value);
     }
 
-    /// <summary>Confirmación Sí/No (sustituible en pruebas).</summary>
-    public Func<string, bool> Confirmar { get; set; } = mensaje =>
-        MessageBox.Show(mensaje, "Concéntrica", MessageBoxButton.YesNo, MessageBoxImage.Question,
-            MessageBoxResult.No) == MessageBoxResult.Yes;
+    private bool Confirmar(string mensaje) => _main.Dialogos.Confirmar(mensaje, "Concéntrica", noPorDefecto: true);
 
     public ObservableCollection<string> Miniaturas { get; } = new();
     public ObservableCollection<PerfilMicroscopioModel> CatalogoPerfiles { get; } = new();

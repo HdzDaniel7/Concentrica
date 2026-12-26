@@ -11,7 +11,8 @@ public enum RespuestaDialogo { Si, No, Cancelar }
 public interface IDialogos
 {
     RespuestaDialogo PreguntarSiNoCancelar(string mensaje, string titulo);
-    bool Confirmar(string mensaje, string titulo);
+    /// <param name="noPorDefecto">true si un Enter accidental no debe aceptar.</param>
+    bool Confirmar(string mensaje, string titulo, bool noPorDefecto = false);
     string? ElegirCarpeta(string titulo, string? carpetaInicial = null);
     /// <summary>Uno o varios archivos existentes; vacío si se cancela.</summary>
     IReadOnlyList<string> ElegirArchivos(string titulo, string filtro, string? carpetaInicial);
@@ -32,8 +33,9 @@ internal sealed class DialogosWindows : IDialogos
             _ => RespuestaDialogo.Cancelar
         };
 
-    public bool Confirmar(string mensaje, string titulo) =>
-        MessageBox.Show(mensaje, titulo, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+    public bool Confirmar(string mensaje, string titulo, bool noPorDefecto) =>
+        MessageBox.Show(mensaje, titulo, MessageBoxButton.YesNo, MessageBoxImage.Question,
+            noPorDefecto ? MessageBoxResult.No : MessageBoxResult.Yes) == MessageBoxResult.Yes;
 
     public string? ElegirCarpeta(string titulo, string? carpetaInicial)
     {
