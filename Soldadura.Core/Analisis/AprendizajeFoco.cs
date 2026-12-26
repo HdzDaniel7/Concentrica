@@ -61,8 +61,18 @@ public static class MotorAprendizajeFoco
         double r2 = CalcularR2(zs, ps, pendiente, ordenada);
 
         if (Math.Abs(pendiente) < Epsilon)
-            return Sin(puntos, r2,
+            return Sin(puntos, puntos.Count < 3 ? null : r2,
                 "La profundidad no responde al ajuste Z en estos datos (pendiente ≈ 0): no se aprende coeficiente.");
+
+        // Con 2 puntos la recta pasa exacta: R² = 1 no informa nada.
+        if (puntos.Count < 3)
+            return new ResultadoAprendizajeFoco
+            {
+                Puntos = puntos,
+                CoefFocoZ = pendiente,
+                R2 = null,
+                Mensaje = $"CoefFocoZ ≈ {pendiente:0.000} mm/mm (PRELIMINAR con {puntos.Count} puestas: se necesitan ≥ 3 para validar el ajuste)."
+            };
 
         return new ResultadoAprendizajeFoco
         {

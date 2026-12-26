@@ -30,8 +30,22 @@ public sealed class ResultadoRegla
     public double Holgura { get; }
 
     /// <summary>
-    /// Severidad normalizada = valor / límite. &gt;1 indica violación; sirve para ordenar
-    /// qué criterio está más comprometido (normalización a tolerancia a nivel de regla).
+    /// Severidad normalizada (&gt;1 indica violación) para ordenar qué criterio está más
+    /// comprometido. Ver <see cref="CalcularSeveridad"/>.
     /// </summary>
-    public double Severidad => Limite != 0 ? ValorEvaluado / Limite : double.NaN;
+    public double Severidad => CalcularSeveridad(ValorEvaluado, Limite, Regla.TipoLimite);
+
+    /// <summary>
+    /// Maximo ⇒ valor / límite; Minimo ⇒ límite / valor. Nunca devuelve NaN: los casos sin
+    /// cociente finito valen 0 o +∞.
+    /// </summary>
+    public static double CalcularSeveridad(double valor, double limite, TipoLimite tipo)
+    {
+        if (double.IsNaN(valor) || double.IsNaN(limite)) return double.PositiveInfinity;
+        if (tipo == TipoLimite.Minimo)
+            return valor <= 0 ? double.PositiveInfinity : limite / valor;
+        if (limite == 0)
+            return valor <= 0 ? 0 : double.PositiveInfinity;
+        return valor / limite;
+    }
 }

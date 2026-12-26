@@ -6,7 +6,8 @@ public sealed class ResultadoNormas
     public ResultadoNormas(
         string normaId, string edicion, bool verificada,
         Veredicto veredictoGlobal, IReadOnlyList<ResultadoRegla> reglas,
-        MuestraCritica? muestraMasCritica = null)
+        MuestraCritica? muestraMasCritica = null,
+        IReadOnlyList<ReglaNorma>? reglasNoEvaluadas = null)
     {
         NormaId = normaId;
         Edicion = edicion;
@@ -14,7 +15,11 @@ public sealed class ResultadoNormas
         VeredictoGlobal = veredictoGlobal;
         Reglas = reglas;
         MuestraMasCritica = muestraMasCritica;
+        ReglasNoEvaluadas = reglasNoEvaluadas ?? Array.Empty<ReglaNorma>();
     }
+
+    /// <summary>Reglas del nivel cuya medida u objetivo no estaba disponible.</summary>
+    public IReadOnlyList<ReglaNorma> ReglasNoEvaluadas { get; }
 
     public string NormaId { get; }
 
@@ -28,12 +33,15 @@ public sealed class ResultadoNormas
 
     public IReadOnlyList<ResultadoRegla> Reglas { get; }
 
-    /// <summary>Regla con mayor severidad (la más comprometida). null si no hubo reglas aplicables.</summary>
+    /// <summary>
+    /// Regla más comprometida: primero el peor veredicto y, a igualdad, la mayor severidad.
+    /// null si no hubo reglas aplicables.
+    /// </summary>
     public ResultadoRegla? ReglaMasCritica =>
-        Reglas.Count == 0 ? null : Reglas.MaxBy(r => r.Severidad);
+        Reglas.OrderByDescending(r => r.Veredicto).ThenByDescending(r => r.Severidad).FirstOrDefault();
 
     /// <summary>
-    /// Muestra individual más comprometida respecto a la tolerancia (Profundidad/AnchoCordon).
+    /// Muestra individual más comprometida respecto a la tolerancia (penetración, ancho o exceso).
     /// null si no se pasaron muestras o ninguna medida por-muestra era evaluable.
     /// </summary>
     public MuestraCritica? MuestraMasCritica { get; }

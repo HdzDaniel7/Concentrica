@@ -106,7 +106,8 @@ public class MotorNormasTests
         var r = MotorNormas.Evaluar(NormaUnaRegla(regla), NivelNorma.B, perfil.GeometriaObjetivo, analisis, CalidadMedicion.Metrologica);
 
         Assert.Empty(r.Reglas);
-        Assert.Equal(Veredicto.Pasa, r.VeredictoGlobal);
+        Assert.Same(regla, Assert.Single(r.ReglasNoEvaluadas));
+        Assert.Equal(Veredicto.Revisar, r.VeredictoGlobal); // nada evaluado no es aprobado
     }
 
     [Fact]

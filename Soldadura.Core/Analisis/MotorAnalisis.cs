@@ -24,8 +24,6 @@ public static class MotorAnalisis
 
         var muestras = estudio.Muestras;
         int n = muestras.Count;
-        int kMax = Math.Max(0, (n - 1) / 2);
-
         var angulos = muestras.Select(m => m.AnguloOPosicion).ToList();
         var profundidades = muestras.Select(m => m.Profundidad).ToList();
         var anchos = muestras.Select(m => m.AnchoCordon).ToList();
@@ -37,6 +35,12 @@ public static class MotorAnalisis
             : CalidadMedicion.Metrologica;
 
         bool circular = perfil.Tipo == TipoSoldadura.Circular;
+        // La resolución depende de los ángulos DISTINTOS, no del número de cortes.
+        int distintos = circular
+            ? AjustadorArmonico.ContarAngulosDistintos(angulos)
+            : AjustadorArmonico.ContarPosicionesDistintas(angulos);
+        int kMax = Math.Max(0, (distintos - 1) / 2);
+        var estAncho = Estadistica.Resumir(anchos);
         // SoloCordon no tiene datum externo: no se puede ubicar la línea central ni, por tanto,
         // evaluar centrado/descentrado/runout (radial) ni desplazamiento lateral (lineal).
         bool tieneDatum = ModelosReferencia.TieneDatumExterno(perfil.ModeloReferencia);
@@ -54,25 +58,38 @@ public static class MotorAnalisis
         ResultadoLineal? lineal = null;
         AjusteArmonico? ajusteRadial = null;
 
-        if (tieneDatum && circular)
+        bool centradoNoResuelto = tieneDatum && circular && distintos < 3;
+
+        if (tieneDatum && circular && !centradoNoResuelto)
         {
             ajusteRadial = AjustadorArmonico.Ajustar(angulos, posiciones, kMax);
             double runout = Estadistica.Resumir(posiciones).Rango;
             double energiaTotal = ajusteRadial.EnergiaArmonicos;
             double energia1 = ajusteRadial.AmplitudDescentrado * ajusteRadial.AmplitudDescentrado;
-            double fraccion = energiaTotal > 1e-12 ? energia1 / energiaTotal : 1.0;
-            radial = new ResultadoRadial(ajusteRadial, runout, fraccion, Estadistica.Resumir(anchos));
+            // El residuo del ajuste también es error no corregible: 2·SSE/n equivale a amplitud².
+            double sse = 0;
+            for (int i = 0; i < n; i++)
+            {
+                double residuo = posiciones[i] - ajusteRadial.Evaluar(angulos[i] * Math.PI / 180.0);
+                sse += residuo * residuo;
+            }
+            double denominador = energiaTotal + 2.0 * sse / n;
+            double fraccion = denominador > 1e-12 ? energia1 / denominador : 1.0;
+            radial = new ResultadoRadial(ajusteRadial, runout, fraccion, estAncho);
         }
-        else if (tieneDatum)
+        else if (tieneDatum && !circular)
         {
-            var (pendiente, ordenada) = Estadistica.RegresionLineal(angulos, posiciones);
-            lineal = new ResultadoLineal(pendiente, ordenada, Estadistica.Resumir(anchos));
+            // Sin dos posiciones distintas no hay pendiente que estimar.
+            var (pendiente, ordenada) = distintos >= 2
+                ? Estadistica.RegresionLineal(angulos, posiciones)
+                : (0.0, posiciones.Average());
+            lineal = new ResultadoLineal(pendiente, ordenada, estAncho);
         }
 
         var recomendacion = ConstruirRecomendacion(perfil, calidadGlobal, radial, lineal, estProf);
         var sensible = PuntoCritico(muestras, ajusteRadial, lineal, estProf);
 
-        AgregarAvisos(avisos, perfil, n, circular, tieneDatum, calidadGlobal);
+        AgregarAvisos(avisos, perfil, n, distintos, circular, tieneDatum, calidadGlobal);
 
         return new ResultadoAnalisis
         {
@@ -81,6 +98,8 @@ public static class MotorAnalisis
             Lineal = lineal,
             Recomendacion = recomendacion,
             CalidadGlobal = calidadGlobal,
+            CentradoNoResuelto = centradoNoResuelto,
+            EstadisticaAncho = estAncho,
             PuntoMasSensible = sensible,
             ArmonicoMaximoResoluble = kMax,
             Avisos = avisos
@@ -181,7 +200,8 @@ public static class MotorAnalisis
     }
 
     private static void AgregarAvisos(
-        List<string> avisos, PerfilSoldadura perfil, int n, bool circular, bool tieneDatum, CalidadMedicion calidad)
+        List<string> avisos, PerfilSoldadura perfil, int n, int distintos, bool circular, bool tieneDatum,
+        CalidadMedicion calidad)
     {
         if (!tieneDatum)
         {
@@ -189,11 +209,18 @@ public static class MotorAnalisis
         }
         else if (circular)
         {
-            int k = Math.Max(0, (n - 1) / 2);
-            if (k < 2)
+            int k = Math.Max(0, (distintos - 1) / 2);
+            if (distintos < 3)
+                avisos.Add($"Se necesitan al menos 3 cortes en ángulos distintos para resolver el centrado (hay {distintos}).");
+            else if (k < 2)
                 avisos.Add($"Con {n} muestras solo se resuelve el descentrado (1er armónico); la ovalidad necesita ≥ 5 muestras.");
             else
                 avisos.Add($"Con {n} muestras se resuelven armónicos hasta el orden {k}.");
+
+            if (k >= 1 && distintos == 2 * k + 1)
+                avisos.Add(k == 1
+                    ? $"Ajuste exacto ({distintos} ángulos, sin grados de libertad): no puede revelar ovalidad ni vibración; se recomiendan ≥ 4 cortes (idealmente 8)."
+                    : $"Ajuste exacto ({distintos} ángulos, sin grados de libertad): no puede revelar vibración por encima del orden {k}; agregue cortes (idealmente 8 o más).");
 
             if (!perfil.ConfigMuestreo.TieneMarcaCero)
                 avisos.Add("Sin marca de 0°: la magnitud del descentrado es válida, pero la dirección (X/Y a ejes del robot) no.");
@@ -201,6 +228,8 @@ public static class MotorAnalisis
         else
         {
             avisos.Add("Soldadura lineal: AjusteY corrige el desplazamiento lateral medio. Si hay deriva significativa, corrija el ángulo del trayecto en el programa del robot.");
+            if (distintos < 2)
+                avisos.Add("Se necesitan al menos 2 posiciones distintas a lo largo del cordón para estimar la deriva (se reporta 0).");
         }
 
         if (calidad == CalidadMedicion.Indicativa)

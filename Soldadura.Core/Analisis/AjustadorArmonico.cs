@@ -8,6 +8,38 @@ namespace Soldadura.Core.Analisis;
 /// </summary>
 public static class AjustadorArmonico
 {
+    /// <summary>Tolerancia (grados o mm) para considerar que dos ángulos/posiciones son el mismo.</summary>
+    public const double ToleranciaPosicion = 1e-6;
+
+    /// <summary>
+    /// Cuenta los ángulos DISTINTOS (módulo 360°). Cortes repetidos en el mismo ángulo no aportan
+    /// resolución angular.
+    /// </summary>
+    public static int ContarAngulosDistintos(IReadOnlyList<double> angulosGrados)
+    {
+        var normalizados = angulosGrados.Select(a => ((a % 360.0) + 360.0) % 360.0).ToList();
+        int distintos = ContarPosicionesDistintas(normalizados);
+        // 0° y 359.9999999° son el mismo corte.
+        if (distintos > 1 && normalizados.Min() + 360.0 - normalizados.Max() <= ToleranciaPosicion)
+            distintos--;
+        return distintos;
+    }
+
+    /// <summary>Cuenta las posiciones distintas a lo largo de un trayecto (sin módulo).</summary>
+    public static int ContarPosicionesDistintas(IReadOnlyList<double> posiciones)
+    {
+        if (posiciones.Count == 0) return 0;
+        var orden = posiciones.OrderBy(p => p).ToList();
+        int distintas = 1;
+        for (int i = 1; i < orden.Count; i++)
+            if (orden[i] - orden[i - 1] > ToleranciaPosicion) distintas++;
+        return distintas;
+    }
+
+    /// <summary>Máximo armónico resoluble: (ángulos distintos − 1) / 2.</summary>
+    public static int OrdenResoluble(IReadOnlyList<double> angulosGrados) =>
+        Math.Max(0, (ContarAngulosDistintos(angulosGrados) - 1) / 2);
+
     /// <summary>
     /// Ajusta hasta <paramref name="armonicoMaximo"/> armónicos a los pares (ángulo, valor).
     /// Los ángulos se reciben en GRADOS. K se recorta para no superar la resolución de los datos.
@@ -25,7 +57,7 @@ public static class AjustadorArmonico
 
         // Para resolver K armónicos se requieren ≥ 2K+1 datos. Se recorta K en consecuencia.
         int k = Math.Max(0, armonicoMaximo);
-        k = Math.Min(k, (n - 1) / 2);
+        k = Math.Min(k, OrdenResoluble(angulosGrados));
 
         if (k == 0)
             return new AjusteArmonico(valores.Average(), Array.Empty<Armonico>());

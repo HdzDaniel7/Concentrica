@@ -18,30 +18,59 @@ public sealed class PerfilRepositorio
         Converters = { new JsonStringEnumConverter() }
     };
 
-    /// <summary>Ruta del archivo JSON de una plantilla dentro de la raíz dada.</summary>
+    /// <summary>Ruta base (sin sufijo) del archivo JSON de una plantilla dentro de la raíz dada.</summary>
     public static string RutaArchivo(string raiz, string nombre) =>
         Path.Combine(raiz, NombreCarpeta, EstudioRepositorio.Sanear(nombre) + ".json");
 
     /// <summary>
-    /// Guarda (o sobreescribe) la plantilla. El nombre del archivo se deriva del
-    /// <see cref="PlantillaPerfil.Nombre"/> saneado; si dos nombres producen el mismo slug
-    /// se sobreescriben mutuamente — el técnico debe usar nombres distintos.
+    /// Guarda (o sobreescribe) la plantilla con ese <see cref="PlantillaPerfil.Nombre"/>. Si dos
+    /// nombres distintos producen el mismo archivo, se usa un sufijo (_2, _3…).
     /// </summary>
     public void Guardar(string raiz, PlantillaPerfil perfil)
     {
         ArgumentNullException.ThrowIfNull(perfil);
-        string directorio = Path.Combine(raiz, NombreCarpeta);
-        Directory.CreateDirectory(directorio);
-        File.WriteAllText(RutaArchivo(raiz, perfil.Nombre),
-                          JsonSerializer.Serialize(perfil, _opciones));
+        Directory.CreateDirectory(Path.Combine(raiz, NombreCarpeta));
+
+        string? ruta = Buscar(raiz, perfil.Nombre);
+        if (ruta is null)
+        {
+            string baseRuta = RutaArchivo(raiz, perfil.Nombre);
+            ruta = baseRuta;
+            for (int i = 2; File.Exists(ruta); i++)
+                ruta = $"{baseRuta[..^".json".Length]}_{i}.json";
+        }
+
+        ArchivoSeguro.EscribirTexto(ruta, JsonSerializer.Serialize(perfil, _opciones));
     }
 
-    /// <summary>Carga la plantilla cuyo nombre saneado coincide con el parámetro dado.</summary>
+    /// <summary>Carga la plantilla con ese nombre.</summary>
     public PlantillaPerfil Cargar(string raiz, string nombre)
     {
-        string ruta = RutaArchivo(raiz, nombre);
-        var perfil = JsonSerializer.Deserialize<PlantillaPerfil>(File.ReadAllText(ruta), _opciones);
-        return perfil ?? throw new InvalidDataException($"El archivo de perfil estaba vacío: {ruta}");
+        string ruta = Buscar(raiz, nombre)
+            ?? throw new FileNotFoundException($"No existe la plantilla «{nombre}».", RutaArchivo(raiz, nombre));
+        return Leer(ruta) ?? throw new InvalidDataException($"El archivo de perfil estaba vacío: {ruta}");
+    }
+
+    private static PlantillaPerfil? Leer(string ruta) =>
+        JsonSerializer.Deserialize<PlantillaPerfil>(File.ReadAllText(ruta), _opciones);
+
+    /// <summary>Archivo cuyo campo Nombre coincide exactamente; null si no hay.</summary>
+    private static string? Buscar(string raiz, string nombre)
+    {
+        string directorio = Path.Combine(raiz, NombreCarpeta);
+        if (!Directory.Exists(directorio)) return null;
+
+        string directa = RutaArchivo(raiz, nombre);
+        return Directory.EnumerateFiles(directorio, "*.json")
+            .OrderByDescending(r => string.Equals(r, directa, StringComparison.OrdinalIgnoreCase))
+            .FirstOrDefault(r =>
+            {
+                try { return Leer(r)?.Nombre == nombre; }
+                catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+                {
+                    return false;
+                }
+            });
     }
 
     /// <summary>
@@ -70,11 +99,10 @@ public sealed class PerfilRepositorio
         return nombres;
     }
 
-    /// <summary>Elimina la plantilla cuyo nombre saneado coincide. No lanza si no existe.</summary>
+    /// <summary>Elimina la plantilla con ese nombre. No lanza si no existe.</summary>
     public void Eliminar(string raiz, string nombre)
     {
-        string ruta = RutaArchivo(raiz, nombre);
-        if (File.Exists(ruta))
+        if (Buscar(raiz, nombre) is { } ruta)
             File.Delete(ruta);
     }
 }

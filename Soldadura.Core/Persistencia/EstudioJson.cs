@@ -18,7 +18,15 @@ public static class EstudioJson
     public static string Guardar(Estudio estudio) =>
         JsonSerializer.Serialize(estudio, Opciones);
 
-    public static Estudio Cargar(string json) =>
-        JsonSerializer.Deserialize<Estudio>(json, Opciones)
-        ?? throw new FormatException("datos.json inválido o vacío.");
+    public static Estudio Cargar(string json)
+    {
+        var estudio = JsonSerializer.Deserialize<Estudio>(json, Opciones)
+            ?? throw new FormatException("datos.json inválido o vacío.");
+
+        // Un "null" explícito en el archivo no debe propagarse al resto de la app.
+        estudio.Muestras ??= new();
+        estudio.Muestras.RemoveAll(m => m is null);
+        estudio.Especificaciones ??= new();
+        return estudio;
+    }
 }

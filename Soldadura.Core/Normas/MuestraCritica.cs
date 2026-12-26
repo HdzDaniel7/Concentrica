@@ -8,8 +8,12 @@ public sealed class MuestraCritica
 {
     public MuestraCritica(
         int numeroMuestra, double anguloOPosicion, MedidaEvaluada medida,
-        double valor, double objetivo, double limite)
+        double valor, double objetivo, double limite,
+        ReferenciaLimite referencia = ReferenciaLimite.DesviacionDeObjetivo,
+        TipoLimite tipoLimite = TipoLimite.Maximo)
     {
+        Referencia = referencia;
+        TipoLimite = tipoLimite;
         NumeroMuestra = numeroMuestra;
         AnguloOPosicion = anguloOPosicion;
         Medida = medida;
@@ -27,7 +31,12 @@ public sealed class MuestraCritica
     /// <summary>Valor medido en esa muestra (mm).</summary>
     public double Valor { get; }
 
-    /// <summary>Objetivo de la medida (mm).</summary>
+    /// <summary>Si el límite aplica al valor absoluto o a la desviación respecto al objetivo.</summary>
+    public ReferenciaLimite Referencia { get; }
+
+    public TipoLimite TipoLimite { get; }
+
+    /// <summary>Objetivo de la medida (mm). En límites absolutos coincide con <see cref="Limite"/>.</summary>
     public double Objetivo { get; }
 
     /// <summary>Tolerancia aplicable (límite de la regla para el espesor del estudio, mm).</summary>
@@ -37,8 +46,10 @@ public sealed class MuestraCritica
     public double Desviacion => Math.Abs(Valor - Objetivo);
 
     /// <summary>
-    /// Severidad normalizada a la tolerancia = |Valor − Objetivo| / Límite.
-    /// ≥ 1 indica que esa muestra viola la tolerancia.
+    /// Severidad normalizada a la tolerancia: |Valor − Objetivo| / Límite en desviaciones;
+    /// en límites absolutos, Valor / Límite (máximo) o Límite / Valor (mínimo). &gt;1 = fuera.
     /// </summary>
-    public double Severidad => Limite != 0 ? Desviacion / Limite : double.NaN;
+    public double Severidad => Referencia == ReferenciaLimite.DesviacionDeObjetivo
+        ? ResultadoRegla.CalcularSeveridad(Desviacion, Limite, TipoLimite.Maximo)
+        : ResultadoRegla.CalcularSeveridad(Valor, Limite, TipoLimite);
 }

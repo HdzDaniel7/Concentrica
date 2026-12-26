@@ -1,3 +1,7 @@
+using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using Soldadura.Core.Modelo;
 
 namespace Soldadura.Core.Persistencia;
@@ -23,20 +27,24 @@ public sealed class EstudioRepositorio
     /// <summary>
     /// Guarda el estudio en su carpeta (la crea junto a imagenes/ y overlays/) y deja
     /// <see cref="Estudio.Carpeta"/> apuntando a ella. Devuelve la ruta de la carpeta.
-    /// Las muestras con <see cref="Muestra.RutaImagen"/> absoluta se copian a imagenes/ y la
-    /// propiedad se actualiza a la ruta relativa.
+    /// Las imágenes con ruta absoluta se copian a imagenes/ y la propiedad pasa a ruta relativa.
+    /// Si <see cref="Estudio.Carpeta"/> era otra (cambió id/puesta/fecha), las imágenes y overlays
+    /// relativos se copian desde la carpeta original.
     /// </summary>
     public string Guardar(string raiz, Estudio estudio)
     {
         string carpeta = RutaEstudio(raiz, estudio);
+        string origen = estudio.Carpeta;
         Directory.CreateDirectory(carpeta);
         Directory.CreateDirectory(Path.Combine(carpeta, CarpetaImagenes));
         Directory.CreateDirectory(Path.Combine(carpeta, CarpetaOverlays));
 
+        if (!string.IsNullOrWhiteSpace(origen) && !MismaRuta(origen, carpeta))
+            TrasladarRelativas(origen, carpeta, estudio.Muestras);
         CopiarImagenes(carpeta, estudio.Muestras);
 
         estudio.Carpeta = carpeta;
-        File.WriteAllText(Path.Combine(carpeta, ArchivoDatos), EstudioJson.Guardar(estudio));
+        ArchivoSeguro.EscribirTexto(Path.Combine(carpeta, ArchivoDatos), EstudioJson.Guardar(estudio));
         return carpeta;
     }
 
@@ -44,7 +52,65 @@ public sealed class EstudioRepositorio
     public void ActualizarDatos(string carpeta, Estudio estudio)
     {
         estudio.Carpeta = carpeta;
-        File.WriteAllText(Path.Combine(carpeta, ArchivoDatos), EstudioJson.Guardar(estudio));
+        ArchivoSeguro.EscribirTexto(Path.Combine(carpeta, ArchivoDatos), EstudioJson.Guardar(estudio));
+    }
+
+    /// <summary>
+    /// true si la carpeta destino del estudio ya tiene datos.json y no es la carpeta que se está
+    /// editando (<paramref name="carpetaActual"/>): guardar sobrescribiría otro estudio.
+    /// </summary>
+    public bool ExisteOtroEstudio(string raiz, Estudio estudio, string? carpetaActual)
+    {
+        string destino = RutaEstudio(raiz, estudio);
+        if (!File.Exists(Path.Combine(destino, ArchivoDatos))) return false;
+        return string.IsNullOrWhiteSpace(carpetaActual) || !MismaRuta(destino, carpetaActual);
+    }
+
+    /// <summary>Siguiente número de puesta libre para la pieza (máximo existente + 1, o 1).</summary>
+    public int SiguientePuesta(string raiz, string idPieza)
+    {
+        string carpetaPieza = Path.Combine(raiz, Sanear(idPieza));
+        if (!Directory.Exists(carpetaPieza)) return 1;
+
+        int maximo = 0;
+        foreach (string carpeta in Directory.EnumerateDirectories(carpetaPieza))
+        {
+            var coincidencia = PatronPuesta.Match(Path.GetFileName(carpeta));
+            if (coincidencia.Success && int.TryParse(coincidencia.Groups[1].Value, out int n) && n > maximo)
+                maximo = n;
+        }
+        return maximo + 1;
+    }
+
+    private static readonly Regex PatronPuesta = new(@"^Puesta(\d+)_", RegexOptions.IgnoreCase);
+
+    private static bool MismaRuta(string a, string b) => string.Equals(
+        Path.TrimEndingDirectorySeparator(Path.GetFullPath(a)),
+        Path.TrimEndingDirectorySeparator(Path.GetFullPath(b)),
+        StringComparison.OrdinalIgnoreCase);
+
+    private static void TrasladarRelativas(string origen, string destino, IList<Muestra> muestras)
+    {
+        foreach (var m in muestras)
+        {
+            m.RutaImagen = Trasladar(origen, destino, m.RutaImagen);
+            m.RutaOverlay = Trasladar(origen, destino, m.RutaOverlay);
+        }
+    }
+
+    /// <summary>Copia un archivo relativo a la nueva carpeta y devuelve su (quizá nueva) ruta relativa.</summary>
+    private static string? Trasladar(string origen, string destino, string? relativa)
+    {
+        if (string.IsNullOrWhiteSpace(relativa) || Path.IsPathRooted(relativa)) return relativa;
+
+        string fuente = Path.Combine(origen, relativa);
+        string subcarpeta = Path.GetDirectoryName(relativa) ?? "";
+        // Las rutas que se salen de la carpeta del estudio no se tocan.
+        if (subcarpeta.Split('/', '\\').Contains("..") || !File.Exists(fuente)) return relativa;
+
+        string carpetaDestino = Path.Combine(destino, subcarpeta);
+        Directory.CreateDirectory(carpetaDestino);
+        return Path.Combine(subcarpeta, CopiarSinPisar(fuente, carpetaDestino));
     }
 
     private static void CopiarImagenes(string carpeta, IList<Muestra> muestras)
@@ -54,11 +120,54 @@ public sealed class EstudioRepositorio
         {
             if (m.RutaImagen is not { } ruta || !Path.IsPathRooted(ruta) || !File.Exists(ruta))
                 continue;
-            string nombre = Path.GetFileName(ruta);
-            string destino = Path.Combine(carpetaImg, nombre);
-            if (!File.Exists(destino))
-                File.Copy(ruta, destino);
-            m.RutaImagen = Path.Combine(CarpetaImagenes, nombre);
+            m.RutaImagen = Path.Combine(CarpetaImagenes, CopiarSinPisar(ruta, carpetaImg));
+        }
+    }
+
+    /// <summary>
+    /// Copia <paramref name="fuente"/> a la carpeta sin sobrescribir otra distinta: reutiliza un
+    /// archivo idéntico o usa nombre_2, nombre_3… Devuelve el nombre usado.
+    /// </summary>
+    private static string CopiarSinPisar(string fuente, string carpetaDestino)
+    {
+        string baseNombre = Path.GetFileNameWithoutExtension(fuente);
+        string extension = Path.GetExtension(fuente);
+
+        for (int i = 1; ; i++)
+        {
+            string nombre = i == 1 ? baseNombre + extension : $"{baseNombre}_{i}{extension}";
+            string destino = Path.Combine(carpetaDestino, nombre);
+
+            if (File.Exists(destino))
+            {
+                if (MismoContenido(fuente, destino)) return nombre;
+                continue;
+            }
+
+            string temporal = $"{destino}.{Guid.NewGuid():N}.tmp";
+            try
+            {
+                File.Copy(fuente, temporal);
+                File.Move(temporal, destino);
+            }
+            finally
+            {
+                if (File.Exists(temporal)) File.Delete(temporal);
+            }
+            return nombre;
+        }
+    }
+
+    private static bool MismoContenido(string a, string b)
+    {
+        if (MismaRuta(a, b)) return true;
+        if (new FileInfo(a).Length != new FileInfo(b).Length) return false;
+        return Hash(a).AsSpan().SequenceEqual(Hash(b));
+
+        static byte[] Hash(string ruta)
+        {
+            using var flujo = File.OpenRead(ruta);
+            return SHA256.HashData(flujo);
         }
     }
 
@@ -71,42 +180,104 @@ public sealed class EstudioRepositorio
         return estudio;
     }
 
+    private readonly ConcurrentDictionary<string, (DateTime Escritura, long Largo, ResumenEstudio Resumen)> _cache =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Carpetas que el último <see cref="Listar"/> no pudo leer.</summary>
+    public IReadOnlyList<string> CarpetasIlegibles { get; private set; } = [];
+
     /// <summary>
     /// Recorre la raíz y devuelve un resumen de cada estudio encontrado, ordenado por fecha
-    /// descendente. Las carpetas sin datos.json válido se omiten.
+    /// descendente. Las carpetas sin datos.json se omiten; las ilegibles quedan en
+    /// <see cref="CarpetasIlegibles"/>. Solo lee los campos del resumen y cachea por
+    /// ruta + fecha de escritura + tamaño.
     /// </summary>
     public IReadOnlyList<ResumenEstudio> Listar(string raiz)
     {
         var resumenes = new List<ResumenEstudio>();
-        if (!Directory.Exists(raiz))
-            return resumenes;
+        var ilegibles = new List<string>();
 
-        foreach (string carpetaPieza in Directory.EnumerateDirectories(raiz))
-        foreach (string carpetaEstudio in Directory.EnumerateDirectories(carpetaPieza))
+        foreach (string carpetaPieza in Subcarpetas(raiz, ilegibles))
+        foreach (string carpetaEstudio in Subcarpetas(carpetaPieza, ilegibles))
         {
-            string ruta = Path.Combine(carpetaEstudio, ArchivoDatos);
-            if (!File.Exists(ruta)) continue;
             try
             {
-                var e = EstudioJson.Cargar(File.ReadAllText(ruta));
-                resumenes.Add(new ResumenEstudio(
-                    e.IdPieza, e.NumeroPuesta, e.Fecha, e.ZonaPieza, e.Muestras.Count, carpetaEstudio));
+                var info = new FileInfo(Path.Combine(carpetaEstudio, ArchivoDatos));
+                if (!info.Exists) continue;
+
+                if (!_cache.TryGetValue(info.FullName, out var entrada)
+                    || entrada.Escritura != info.LastWriteTimeUtc || entrada.Largo != info.Length)
+                {
+                    entrada = (info.LastWriteTimeUtc, info.Length, LeerResumen(info, carpetaEstudio));
+                    _cache[info.FullName] = entrada;
+                }
+                resumenes.Add(entrada.Resumen);
             }
-            catch (Exception ex) when (ex is FormatException or System.Text.Json.JsonException)
+            catch (Exception)
             {
-                // datos.json corrupto: se omite del historial en vez de tumbar el listado.
+                // Un estudio dañado o bloqueado no debe tumbar el historial completo.
+                ilegibles.Add(carpetaEstudio);
             }
         }
 
+        CarpetasIlegibles = ilegibles;
         return resumenes.OrderByDescending(r => r.Fecha).ThenBy(r => r.IdPieza).ToList();
     }
 
-    /// <summary>Reemplaza caracteres inválidos de nombre de archivo por '_'.</summary>
+    private static IReadOnlyList<string> Subcarpetas(string carpeta, List<string> ilegibles)
+    {
+        if (!Directory.Exists(carpeta)) return [];
+        try
+        {
+            return Directory.GetDirectories(carpeta);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ilegibles.Add(carpeta);
+            return [];
+        }
+    }
+
+    /// <summary>Lee de datos.json solo lo que muestra el historial (sin materializar el estudio).</summary>
+    private static ResumenEstudio LeerResumen(FileInfo info, string carpetaEstudio)
+    {
+        using var flujo = info.OpenRead();
+        using var documento = JsonDocument.Parse(flujo);
+        var raiz = documento.RootElement;
+
+        // Los nombres son los que escribe EstudioJson (camelCase).
+        string idPieza = raiz.TryGetProperty("idPieza", out var id) ? id.GetString() ?? "" : "";
+        int puesta = raiz.TryGetProperty("numeroPuesta", out var n) ? n.GetInt32() : 0;
+        DateTime fecha = raiz.TryGetProperty("fecha", out var f) ? f.GetDateTime() : info.LastWriteTime;
+        string? zona = raiz.TryGetProperty("zonaPieza", out var z) ? z.GetString() : null;
+        int muestras = raiz.TryGetProperty("muestras", out var m) && m.ValueKind != JsonValueKind.Null
+            ? m.GetArrayLength() : 0;
+
+        return new ResumenEstudio(idPieza, puesta, fecha, zona, muestras, carpetaEstudio);
+    }
+
+    private static readonly string[] NombresReservados =
+    [
+        "CON", "PRN", "AUX", "NUL",
+        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
+    ];
+
+    /// <summary>
+    /// Convierte un texto en un nombre de archivo/carpeta válido en Windows: sustituye caracteres
+    /// inválidos por '_', quita puntos y espacios finales (incluye "." y "..") y antepone '_' a los
+    /// nombres reservados (CON, NUL, COM1…).
+    /// </summary>
     public static string Sanear(string nombre)
     {
         var invalidos = Path.GetInvalidFileNameChars();
         var chars = nombre.Select(c => invalidos.Contains(c) ? '_' : c).ToArray();
-        string limpio = new string(chars).Trim();
-        return limpio.Length == 0 ? "_" : limpio;
+        string limpio = new string(chars).Trim().TrimEnd('.', ' ');
+        if (limpio.Length == 0) return "_";
+
+        string antesDelPunto = limpio.Split('.')[0].TrimEnd();
+        return NombresReservados.Contains(antesDelPunto, StringComparer.OrdinalIgnoreCase)
+            ? "_" + limpio
+            : limpio;
     }
 }

@@ -25,6 +25,15 @@ public sealed class ResultadoAnalisis
     /// </summary>
     public CalidadMedicion CalidadGlobal { get; init; }
 
+    /// <summary>
+    /// true cuando la soldadura es circular con datum pero no hay al menos 3 ángulos distintos:
+    /// no se puede resolver el centrado (<see cref="Radial"/> queda null).
+    /// </summary>
+    public bool CentradoNoResuelto { get; init; }
+
+    /// <summary>Estadística del ancho de cordón (disponible aunque no haya análisis radial/lineal).</summary>
+    public EstadisticaSerie? EstadisticaAncho { get; init; }
+
     public PuntoSensible? PuntoMasSensible { get; init; }
 
     /// <summary>Máximo armónico resoluble con el número de muestras disponible.</summary>

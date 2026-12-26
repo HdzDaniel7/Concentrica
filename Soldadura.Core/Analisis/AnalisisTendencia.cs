@@ -32,6 +32,9 @@ public sealed class ResultadoTendencia
 /// </summary>
 public static class MotorTendencia
 {
+    /// <summary>Más allá de estas puestas tras la última, la proyección no es creíble.</summary>
+    public const int MaxPuestasProyeccion = 1000;
+
     public static ResultadoTendencia Analizar(
         IReadOnlyList<(int puesta, DateTime fecha, ResultadoAnalisis r)> serie,
         double? runoutMaximo)
@@ -78,15 +81,20 @@ public static class MotorTendencia
         {
             double nCruce = (limMax - ordenada) / pendiente;
             int ultimaPuesta = puntos[^1].NumeroPuesta;
-            int nCruceEntero = (int)Math.Ceiling(nCruce);
 
-            if (nCruceEntero <= ultimaPuesta)
+            // Se compara en double: convertir antes a int podría desbordar.
+            if (nCruce <= ultimaPuesta)
             {
                 mensaje = $"Runout creciente {pendiente:+0.000} mm/puesta; el límite ({limMax:0.000} mm) ya se superó según la tendencia.";
             }
+            else if (!double.IsFinite(nCruce) || nCruce - ultimaPuesta > MaxPuestasProyeccion
+                     || nCruce > int.MaxValue - 1)
+            {
+                mensaje = "Tendencia de runout prácticamente plana: no se proyecta cruce con el límite en un horizonte útil.";
+            }
             else
             {
-                puestaCruce = nCruceEntero;
+                puestaCruce = (int)Math.Ceiling(nCruce);
                 mensaje = $"Runout creciente {pendiente:+0.000} mm/puesta; se proyecta superar el límite ({limMax:0.000} mm) en la puesta {puestaCruce}.";
             }
         }

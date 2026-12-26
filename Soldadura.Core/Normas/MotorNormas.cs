@@ -26,17 +26,24 @@ public static class MotorNormas
         ArgumentNullException.ThrowIfNull(analisis);
 
         var resultados = new List<ResultadoRegla>();
+        var noEvaluadas = new List<ReglaNorma>();
 
         foreach (var regla in norma.Reglas.Where(r => r.Nivel == nivel))
         {
             if (!TryMedida(regla.Medida, analisis, out double valor))
-                continue; // medida no disponible para este estudio (p. ej. descentrado en lineal)
+            {
+                noEvaluadas.Add(regla); // medida no disponible (p. ej. descentrado en lineal)
+                continue;
+            }
 
             double comparand;
             if (regla.Referencia == ReferenciaLimite.DesviacionDeObjetivo)
             {
                 if (!TryObjetivo(regla.Medida, geometria, out double objetivo))
-                    continue; // objetivo no definido (p. ej. AnchoObjetivo nulo): regla no evaluable
+                {
+                    noEvaluadas.Add(regla); // objetivo no definido (p. ej. AnchoObjetivo nulo)
+                    continue;
+                }
                 comparand = Math.Abs(valor - objetivo);
             }
             else
@@ -54,41 +61,53 @@ public static class MotorNormas
             resultados.Add(new ResultadoRegla(regla, comparand, limite, veredicto, holgura));
         }
 
+        // Sin ningún criterio evaluado no hay nada que aprobar.
         var global = resultados.Count == 0
-            ? Veredicto.Pasa
+            ? Veredicto.Revisar
             : resultados.Max(r => r.Veredicto);
+        if (analisis.CentradoNoResuelto && global == Veredicto.Pasa)
+            global = Veredicto.Revisar;
 
         var muestraCritica = muestras is null
             ? null
             : MuestraMasComprometida(norma, nivel, geometria, muestras);
 
         return new ResultadoNormas(
-            norma.Id, norma.Edicion, norma.Verificada, global, resultados, muestraCritica);
+            norma.Id, norma.Edicion, norma.Verificada, global, resultados, muestraCritica, noEvaluadas);
     }
 
     /// <summary>
-    /// Recorre las muestras y devuelve la de mayor severidad (|valor − objetivo| / límite) entre
-    /// las reglas por-muestra (Profundidad / AnchoCordon con referencia a objetivo).
+    /// Recorre las muestras y devuelve la de mayor severidad entre las reglas que se pueden
+    /// evaluar corte a corte (penetración, penetración mínima/máxima, ancho y exceso de cordón).
     /// </summary>
     private static MuestraCritica? MuestraMasComprometida(
         Norma norma, NivelNorma nivel, GeometriaObjetivo geometria, IReadOnlyList<Muestra> muestras)
     {
         MuestraCritica? mejor = null;
 
-        foreach (var regla in norma.Reglas.Where(r => r.Nivel == nivel
-            && r.Referencia == ReferenciaLimite.DesviacionDeObjetivo
-            && (r.Medida == MedidaEvaluada.Profundidad || r.Medida == MedidaEvaluada.AnchoCordon)))
+        foreach (var regla in norma.Reglas.Where(r => r.Nivel == nivel))
         {
-            if (!TryObjetivo(regla.Medida, geometria, out double objetivo))
-                continue;
+            Func<Muestra, double>? leer = regla.Medida switch
+            {
+                MedidaEvaluada.Profundidad or MedidaEvaluada.ProfundidadMinima
+                    or MedidaEvaluada.ProfundidadMaxima => m => m.Profundidad,
+                MedidaEvaluada.AnchoCordon => m => m.AnchoCordon,
+                MedidaEvaluada.ExcesoCordon => m => m.ExcesoCordon,
+                _ => null // descentrado / runout son del estudio completo
+            };
+            if (leer is null) continue;
+
             double limite = regla.Limite.Evaluar(geometria.Espesor);
-            if (limite == 0) continue;
+            double objetivo = limite;
+            if (regla.Referencia == ReferenciaLimite.DesviacionDeObjetivo
+                && !TryObjetivo(regla.Medida, geometria, out objetivo))
+                continue;
 
             foreach (var m in muestras)
             {
-                double valor = regla.Medida == MedidaEvaluada.Profundidad ? m.Profundidad : m.AnchoCordon;
                 var candidata = new MuestraCritica(
-                    m.NumeroMuestra, m.AnguloOPosicion, regla.Medida, valor, objetivo, limite);
+                    m.NumeroMuestra, m.AnguloOPosicion, regla.Medida, leer(m), objetivo, limite,
+                    regla.Referencia, regla.TipoLimite);
                 if (mejor is null || candidata.Severidad > mejor.Severidad)
                     mejor = candidata;
             }
@@ -132,6 +151,8 @@ public static class MotorNormas
             case MedidaEvaluada.AnchoCordon:
                 if (a.Radial is not null) { valor = a.Radial.EstadisticaAncho.Media; return true; }
                 if (a.Lineal is not null) { valor = a.Lineal.EstadisticaAncho.Media; return true; }
+                // El ancho no depende del ángulo: se evalúa aunque el centrado no se resuelva.
+                if (a.CentradoNoResuelto && a.EstadisticaAncho is { } ancho) { valor = ancho.Media; return true; }
                 break;
             case MedidaEvaluada.Descentrado:
                 if (a.Radial is not null) { valor = a.Radial.Ajuste.AmplitudDescentrado; return true; }

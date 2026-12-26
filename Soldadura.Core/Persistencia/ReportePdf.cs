@@ -56,7 +56,7 @@ public static class ReportePdf
                     BadgeVeredicto(col, veredicto);
                     Identificacion(col, estudio, analisis, esCircular);
                     EspecificacionesSeccion(col, estudio.Especificaciones);
-                    RecomendacionSeccion(col, analisis);
+                    RecomendacionSeccion(col, analisis, estudio.Ejes);
                     Resultados(col, analisis);
                     DetallePorCriterio(col, veredicto);
                     MasCritico(col, veredicto);
@@ -164,10 +164,16 @@ public static class ReportePdf
         });
     }
 
-    private static void EspecificacionesSeccion(ColumnDescriptor col, Especificaciones s)
+    private static void EspecificacionesSeccion(ColumnDescriptor col, Especificaciones? s)
     {
         Seccion(col, "2. Especificaciones de aceptación (criterio interno)", c =>
         {
+            if (s is null)
+            {
+                c.Item().Text("Sin especificaciones registradas en el estudio.").Italic();
+                return;
+            }
+
             if (!string.IsNullOrWhiteSpace(s.Nombre) || !string.IsNullOrWhiteSpace(s.Fuente))
                 c.Item().PaddingBottom(3).Text(t =>
                 {
@@ -190,23 +196,31 @@ public static class ReportePdf
         });
     }
 
-    private static void RecomendacionSeccion(ColumnDescriptor col, ResultadoAnalisis a)
+    private static void RecomendacionSeccion(ColumnDescriptor col, ResultadoAnalisis a, EjesRobot? ejes)
     {
         var r = a.Recomendacion;
         bool hayCentrado = a.Radial is not null || a.Lineal is not null;
+        var (x, y) = ejes?.AEjesRobot(r.AjusteX, r.AjusteY) ?? (r.AjusteX, r.AjusteY);
         Seccion(col, "3. Recomendación de ajuste del robot", c =>
         {
             c.Item().Table(t =>
             {
                 t.ColumnsDefinition(d => { d.RelativeColumn(); d.RelativeColumn(); d.RelativeColumn(); });
-                t.Cell().Element(CeldaAjuste).Column(x => Ajuste(x, "Ajuste X",
-                    hayCentrado ? $"{r.AjusteX:+0.000;-0.000} mm" : "n/a"));
-                t.Cell().Element(CeldaAjuste).Column(x => Ajuste(x, "Ajuste Y",
-                    hayCentrado ? $"{r.AjusteY:+0.000;-0.000} mm" : "n/a"));
-                t.Cell().Element(CeldaAjuste).Column(x => Ajuste(x, "Ajuste Z",
-                    r.AjusteZ is double z ? $"{z:+0.000;-0.000} mm" : TextoDireccionZ(r.DireccionZ)));
+                t.Cell().Element(CeldaAjuste).Column(k => Ajuste(k, $"Ajuste {ejes?.NombreX ?? "X"}",
+                    hayCentrado ? $"{S(x)} mm" : "n/a"));
+                t.Cell().Element(CeldaAjuste).Column(k => Ajuste(k, $"Ajuste {ejes?.NombreY ?? "Y"}",
+                    hayCentrado ? $"{S(y)} mm" : "n/a"));
+                t.Cell().Element(CeldaAjuste).Column(k => Ajuste(k, $"Ajuste {ejes?.NombreZ ?? "Z"}",
+                    r.AjusteZ is double z ? $"{S(z)} mm" : TextoDireccionZ(r.DireccionZ)));
             });
-            if (!hayCentrado)
+            if (ejes is not null)
+                c.Item().PaddingTop(4).Text(
+                        $"Valores en ejes del robot (giro de {N1(ejes.AnguloGrados)}° respecto a la marca de 0°).")
+                    .FontSize(8.5f).FontColor(Colors.Grey.Darken1);
+            if (a.CentradoNoResuelto)
+                c.Item().PaddingTop(4).Text("Centrado NO RESUELTO: se necesitan al menos 3 cortes en ángulos distintos.")
+                    .FontColor(Color.FromHex("#C62828")).Bold();
+            else if (!hayCentrado)
                 c.Item().PaddingTop(4).Text("Centrado: no aplica (modelo sin datum externo).")
                     .FontColor(Tinta).Italic();
             c.Item().PaddingTop(4).Text(t =>
@@ -258,9 +272,19 @@ public static class ReportePdf
 
     private static void DetallePorCriterio(ColumnDescriptor col, ResultadoNormas v)
     {
-        if (v.Reglas.Count == 0) return;
         Seccion(col, "5. Detalle por criterio", c =>
         {
+            if (v.Reglas.Count == 0)
+                c.Item().Text("No se evaluó ningún criterio: el veredicto requiere revisión.").Bold();
+
+            if (v.ReglasNoEvaluadas.Count > 0)
+                c.Item().PaddingBottom(3).Text(
+                        "NO EVALUADOS (dato u objetivo no disponible): " +
+                        string.Join("; ", v.ReglasNoEvaluadas.Select(r => $"{r.Defecto} [{TextoMedida(r.Medida)}]")))
+                    .FontColor(Color.FromHex("#8A6D00")).Bold();
+
+            if (v.Reglas.Count == 0) return;
+
             c.Item().Table(t =>
             {
                 t.ColumnsDefinition(d =>
@@ -298,14 +322,17 @@ public static class ReportePdf
                 c.Item().Text(t =>
                 {
                     t.Span("Muestra más crítica: ").Bold();
+                    string referencia = mc.Referencia == ReferenciaLimite.DesviacionDeObjetivo
+                        ? $"objetivo {N(mc.Objetivo)} mm"
+                        : $"límite {(mc.TipoLimite == TipoLimite.Minimo ? "mínimo" : "máximo")} {N(mc.Limite)} mm";
                     t.Span($"#{mc.NumeroMuestra} (ángulo/pos {N1(mc.AnguloOPosicion)}), {TextoMedida(mc.Medida)} = {N(mc.Valor)} mm " +
-                           $"(objetivo {N(mc.Objetivo)} mm) → severidad {mc.Severidad:0.00}× tolerancia.");
+                           $"({referencia}) → severidad {TextoSeveridad(mc.Severidad)} tolerancia.");
                 });
             if (v.ReglaMasCritica is { } rc)
                 c.Item().Text(t =>
                 {
                     t.Span("Criterio más comprometido: ").Bold();
-                    t.Span($"{rc.Regla.Defecto} → severidad {rc.Severidad:0.00}× límite.");
+                    t.Span($"{rc.Regla.Defecto} → severidad {TextoSeveridad(rc.Severidad)} límite.");
                 });
         });
     }
@@ -361,7 +388,10 @@ public static class ReportePdf
     {
         Seccion(col, "8. Vista 3D de concentricidad", c =>
         {
-            c.Item().AlignCenter().MaxWidth(480).Image(render3d);
+            if (CargarImagen(() => render3d) is { } imagen)
+                c.Item().AlignCenter().MaxWidth(480).Image(imagen);
+            else
+                c.Item().Text("No se pudo leer la captura de la vista 3D: se omite.").Italic();
         });
     }
 
@@ -382,32 +412,40 @@ public static class ReportePdf
             {
                 c.Item().PaddingTop(6).Row(row =>
                 {
-                    var (m1, r1) = conOverlay[i];
-                    row.RelativeItem().Column(img =>
-                    {
-                        img.Item().AlignCenter().Text($"Muestra #{m1.NumeroMuestra}  ({N1(m1.AnguloOPosicion)}°)")
-                            .FontSize(8).FontColor(Colors.Grey.Darken1);
-                        img.Item().Image(File.ReadAllBytes(r1)).FitArea();
-                    });
-
+                    Overlay(row.RelativeItem(), conOverlay[i].m, conOverlay[i].ruta);
+                    row.ConstantItem(8); // separador
                     if (i + 1 < conOverlay.Count)
-                    {
-                        var (m2, r2) = conOverlay[i + 1];
-                        row.ConstantItem(8); // separador
-                        row.RelativeItem().Column(img =>
-                        {
-                            img.Item().AlignCenter().Text($"Muestra #{m2.NumeroMuestra}  ({N1(m2.AnguloOPosicion)}°)")
-                                .FontSize(8).FontColor(Colors.Grey.Darken1);
-                            img.Item().Image(File.ReadAllBytes(r2)).FitArea();
-                        });
-                    }
+                        Overlay(row.RelativeItem(), conOverlay[i + 1].m, conOverlay[i + 1].ruta);
                     else
-                    {
                         row.RelativeItem(); // celda vacía para alinear
-                    }
                 });
             }
         });
+    }
+
+    private static void Overlay(IContainer contenedor, Muestra m, string ruta) =>
+        contenedor.Column(col =>
+        {
+            col.Item().AlignCenter().Text($"Muestra #{m.NumeroMuestra}  ({N1(m.AnguloOPosicion)}°)")
+                .FontSize(8).FontColor(Colors.Grey.Darken1);
+
+            if (CargarImagen(() => File.ReadAllBytes(ruta)) is { } imagen)
+                col.Item().Image(imagen).FitArea();
+            else
+                col.Item().AlignCenter().Text("(imagen ilegible: se omite)").FontSize(8).Italic();
+        });
+
+    /// <summary>Decodifica una imagen; null si no se puede leer (el reporte no debe fallar por ella).</summary>
+    private static QuestPDF.Infrastructure.Image? CargarImagen(Func<byte[]> leer)
+    {
+        try
+        {
+            return QuestPDF.Infrastructure.Image.FromBinaryData(leer());
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     private static void Avisos(ColumnDescriptor col, IReadOnlyList<string> avisos)
@@ -493,6 +531,7 @@ public static class ReportePdf
     {
         MedidaEvaluada.Profundidad => "Penetración (media)",
         MedidaEvaluada.ProfundidadMinima => "Penetración (mínima)",
+        MedidaEvaluada.ProfundidadMaxima => "Penetración (máxima)",
         MedidaEvaluada.AnchoCordon => "Ancho de cordón",
         MedidaEvaluada.Descentrado => "Descentrado",
         MedidaEvaluada.Runout => "Runout / TIR",
@@ -500,6 +539,10 @@ public static class ReportePdf
         _ => m.ToString()
     };
 
+    private static string TextoSeveridad(double s) =>
+        double.IsFinite(s) ? s.ToString("0.00", Inv) + "×" : "fuera de escala respecto a";
+
+    private static string S(double v) => v.ToString("+0.000;-0.000", Inv);
     private static string N(double v) => v.ToString("0.000", Inv);
     private static string N1(double v) => v.ToString("0.#", Inv);
 }
