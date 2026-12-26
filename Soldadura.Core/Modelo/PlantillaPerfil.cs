@@ -27,6 +27,9 @@ public sealed class PlantillaPerfil
     /// <summary>Catálogo de zonas físicas predefinidas para este perfil.</summary>
     public List<string> ZonasCatalogo { get; set; } = [];
 
+    /// <summary>¿La pieza lleva marca física de 0°? null en plantillas de versiones anteriores.</summary>
+    public bool? TieneMarcaCero { get; set; }
+
     /// <summary>
     /// Coeficiente foco↔Z aprendido (mm profundidad / mm ajuste Z). null = solo dirección disponible.
     /// </summary>

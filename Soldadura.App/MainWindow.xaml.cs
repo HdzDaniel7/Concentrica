@@ -15,6 +15,13 @@ public partial class MainWindow : Window
         InitializeComponent();
         var vm = new MainViewModel();
         DataContext = vm;
+        vm.RestaurarVentana(this);
+        Closing += (_, e) =>
+        {
+            // No cerrar a mitad de un guardado ni perder cambios sin preguntar.
+            if (vm.Ocupado || !vm.ConfirmarDescartarCambios()) e.Cancel = true;
+            else vm.RecordarVentana(this);
+        };
 
         // El DockingManager tiene su propio chrome (pestañas, fondos de panel) que NO sigue los
         // DynamicResource de la app; sin un tema propio, las pestañas activas y algunos fondos

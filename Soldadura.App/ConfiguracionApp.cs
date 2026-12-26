@@ -1,7 +1,13 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Windows;
+using Soldadura.Core.Persistencia;
 
 namespace Soldadura.App;
+
+/// <summary>Posición y tamaño de la ventana principal.</summary>
+internal sealed record GeometriaVentana(double Izquierda, double Arriba, double Ancho, double Alto, bool Maximizada);
 
 /// <summary>
 /// Configuración persistida entre sesiones en %LOCALAPPDATA%\Concentrica\config.json.
@@ -18,32 +24,59 @@ internal sealed class ConfiguracionApp
     /// <summary>Color elegido para los marcadores de medición (nombre del enum ColorMarca).</summary>
     public string ColorMarcaMedicion { get; set; } = "Amarillo";
 
-    private static readonly string _rutaArchivo = Path.Combine(
+    /// <summary>Última página visitada (nombre del enum Pagina).</summary>
+    public string UltimaPagina { get; set; } = "";
+
+    public GeometriaVentana? Ventana { get; set; }
+
+    /// <summary>Archivo del que se cargó y donde se guarda.</summary>
+    [JsonIgnore]
+    public string Ruta { get; private set; } = RutaPorDefecto;
+
+    private static string RutaPorDefecto => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Concentrica", "config.json");
 
-    public static ConfiguracionApp Cargar()
+    public static ConfiguracionApp Cargar(string? ruta = null)
     {
+        ruta ??= RutaPorDefecto;
         try
         {
-            if (File.Exists(_rutaArchivo))
+            if (File.Exists(ruta))
             {
-                var json = File.ReadAllText(_rutaArchivo);
-                return JsonSerializer.Deserialize<ConfiguracionApp>(json) ?? new();
+                var config = JsonSerializer.Deserialize<ConfiguracionApp>(File.ReadAllText(ruta)) ?? new();
+                config.Ruta = ruta;
+                config.RaizHistorial ??= "";
+                return config;
             }
         }
-        catch { }
-        return new();
+        catch (JsonException)
+        {
+            // Se aparta para no perderlo y poder revisarlo.
+            try { File.Move(ruta, ruta + ".bak", overwrite: true); } catch (Exception) { }
+        }
+        catch (Exception) { }
+        return new() { Ruta = ruta };
     }
 
     public void Guardar()
     {
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(_rutaArchivo)!);
-            File.WriteAllText(_rutaArchivo, JsonSerializer.Serialize(this,
+            Directory.CreateDirectory(Path.GetDirectoryName(Ruta)!);
+            ArchivoSeguro.EscribirTexto(Ruta, JsonSerializer.Serialize(this,
                 new JsonSerializerOptions { WriteIndented = true }));
         }
-        catch { }
+        catch (Exception) { } // una preferencia que no se guarda no debe interrumpir el trabajo
+    }
+
+    /// <summary>Recorta y desplaza la ventana para que quede dentro de la pantalla visible.</summary>
+    public static Rect AjustarAPantalla(Rect ventana, Rect pantalla)
+    {
+        double ancho = Math.Clamp(ventana.Width, Math.Min(640, pantalla.Width), pantalla.Width);
+        double alto = Math.Clamp(ventana.Height, Math.Min(480, pantalla.Height), pantalla.Height);
+        double x = Math.Clamp(ventana.X, pantalla.Left, pantalla.Right - ancho);
+        double y = Math.Clamp(ventana.Y, pantalla.Top, pantalla.Bottom - alto);
+        return new Rect(x, y, ancho, alto);
     }
 }

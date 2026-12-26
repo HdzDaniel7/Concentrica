@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Windows;
 using System.Windows.Data;
 
 namespace Soldadura.App.Converters;
@@ -20,7 +21,8 @@ public sealed class NullableDoubleConverter : IValueConverter
         s = s.Trim().Replace(',', '.');
         if (s.Length == 0) return null; // vacío = no registrado
         return double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double d)
+               && double.IsFinite(d)
             ? d
-            : Binding.DoNothing; // texto a medio escribir o inválido: no piso el valor
+            : DependencyProperty.UnsetValue; // inválido: error visible, sin pisar el valor
     }
 }

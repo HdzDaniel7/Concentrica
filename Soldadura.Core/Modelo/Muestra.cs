@@ -48,6 +48,9 @@ public sealed class Muestra
     /// <summary>Coordenadas en píxeles de las marcas de medición en pantalla (auditable, opcional).</summary>
     public Imagen.MarcasMedicion? MarcasMedicion { get; set; }
 
+    /// <summary>true si se midió en pantalla con una escala sin confirmar. null = no aplica.</summary>
+    public bool? EscalaSinConfirmar { get; set; }
+
     // --- Derivados (no se capturan; se calculan) ---
 
     /// <summary>Ancho del cordón = borde lejano − borde cercano.</summary>
