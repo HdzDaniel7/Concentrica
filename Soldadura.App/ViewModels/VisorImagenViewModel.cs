@@ -1,10 +1,12 @@
 using System.Collections.ObjectModel;
 using System.IO;
-using System.Text.Json;
+using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
+using Soldadura.App.Imagen;
 using Soldadura.Core.Imagen;
 using Soldadura.Core.Modelo;
 using PerfilMicroscopioModel = Soldadura.Core.Imagen.PerfilMicroscopio;
@@ -42,48 +44,116 @@ public static class ColoresMarca
     };
 }
 
-/// <summary>Un marcador para el overlay: etiqueta + posición en píxeles de la imagen.</summary>
-public sealed class MarcaVisual
+public enum EstadoPaso { Pendiente, Actual, Hecho }
+
+/// <summary>Un paso de la lista guiada de marcas.</summary>
+public sealed partial class PasoMarca : ObservableObject
 {
-    public required string Etiqueta { get; init; }
-    public required double X { get; init; }
-    public required double Y { get; init; }
+    public required Herramienta Herramienta { get; init; }
+    public required string Nombre { get; init; }
+    public required string NombreCorto { get; init; }
+    public required string Instruccion { get; init; }
+    public bool Opcional { get; init; }
+    public int Numero => (int)Herramienta + 1;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Simbolo))]
+    private EstadoPaso _estado;
+
+    public string Simbolo => Estado switch { EstadoPaso.Hecho => "✓", EstadoPaso.Actual => "▶", _ => Numero.ToString() };
 }
 
 /// <summary>
 /// Visor de imágenes del microscopio + MedicionEnPantalla (fase 3, opcional).
-/// Elige carpeta, muestra miniaturas, deja marcar datum/bordes/superficie/fondo/corona con clics y
+/// Elige carpeta, muestra miniaturas, guía las marcas datum/bordes/superficie/fondo/corona y
 /// crea o actualiza una muestra del estudio con las medidas (y las coordenadas en píxeles).
+/// Las marcas se conservan por imagen durante la sesión, con deshacer/rehacer.
 /// </summary>
 public partial class VisorImagenViewModel : ObservableObject
 {
+    private const int TotalMarcas = 8;
+    private const int LimiteDeshacer = 100;
     private static readonly string[] Extensiones = { ".png", ".jpg", ".jpeg", ".tif", ".tiff" };
 
+    private sealed record Instantanea(Punto2D?[] Puntos, Herramienta? Paso);
+
+    private sealed class SesionImagen
+    {
+        public Punto2D?[] Puntos = new Punto2D?[TotalMarcas];
+        public Herramienta? Paso = Herramienta.DatumA;
+        public readonly List<Instantanea> Deshacer = new();
+        public readonly List<Instantanea> Rehacer = new();
+    }
+
     private readonly MainViewModel _main;
-    private MarcasMedicion _marcas = new();
+    private readonly Dictionary<string, SesionImagen> _sesiones = new(StringComparer.OrdinalIgnoreCase);
+    private readonly SemaphoreSlim _turnoCarga = new(1, 1);
+    private SesionImagen _sesion = new();
+    private int _cargaActual;
 
     public VisorImagenViewModel(MainViewModel main)
     {
         _main = main;
-        _marcas.EscalaMmPorPixel = EscalaMmPorPixel;
+        Pasos = new[]
+        {
+            Paso(Herramienta.DatumA, "Datum · punto A", "Datum A", "Clic en un extremo de la cara plana de referencia."),
+            Paso(Herramienta.DatumB, "Datum · punto B", "Datum B", "Clic en el otro extremo de la misma cara, bien separado."),
+            Paso(Herramienta.BordeCercano, "Borde cercano", "Cercano", "Borde del cordón más próximo al datum."),
+            Paso(Herramienta.BordeLejano, "Borde lejano", "Lejano", "Borde del cordón más alejado del datum."),
+            Paso(Herramienta.SuperficieA, "Superficie · punto A", "Sup. A", "Superficie del material base, a un lado del cordón."),
+            Paso(Herramienta.SuperficieB, "Superficie · punto B", "Sup. B", "Superficie del material base, al otro lado."),
+            Paso(Herramienta.Fondo, "Fondo de fusión", "Fondo", "Punto más profundo de la fusión."),
+            Paso(Herramienta.Corona, "Cresta del cordón", "Corona", "Punto más alto del cordón sobre la superficie.", opcional: true)
+        };
+        Refrescar();
+
+        static PasoMarca Paso(Herramienta h, string nombre, string corto, string instruccion, bool opcional = false) =>
+            new() { Herramienta = h, Nombre = nombre, NombreCorto = corto, Instruccion = instruccion, Opcional = opcional };
     }
 
+    // --- Imagen ---
     [ObservableProperty] private string _carpetaImagenes = "";
     [ObservableProperty] private string? _rutaSeleccionada;
+    [ObservableProperty] private BitmapSource? _imagenActual;
+    [ObservableProperty] private string? _errorImagen;
+    [ObservableProperty] private bool _cargando;
 
-    // --- Microscopio / escala (calibración por defecto del ejemplo: 230 px = 1 mm) ---
+    // --- Microscopio / escala (valor inicial del ejemplo: 230 px = 1 mm, sin confirmar) ---
     [ObservableProperty] private string _perfilMicroscopio = "Nikon";
     [ObservableProperty] private string _objetivo = "";
-    [ObservableProperty] private double _escalaMmPorPixel = 1.0 / 230.0;
-    [ObservableProperty] private double _calibPixeles = 230;
+    [ObservableProperty] private double _calibPixeles;
     [ObservableProperty] private double _calibMm = 1.0;
+    [ObservableProperty] private bool _escalaConfirmada;
+    private double _escalaMmPorPixel = 1.0 / 230.0;
+
+    /// <summary>mm por píxel. Se rechazan cero, negativos, NaN e infinito.</summary>
+    public double EscalaMmPorPixel
+    {
+        get => _escalaMmPorPixel;
+        set
+        {
+            if (!EsEscalaValida(value))
+            {
+                Estado = "La escala (mm/px) debe ser un número mayor que cero.";
+                OnPropertyChanged(); // devuelve el valor vigente al cuadro de texto
+                return;
+            }
+            EscalaConfirmada = true;
+            if (SetProperty(ref _escalaMmPorPixel, value)) Refrescar();
+        }
+    }
+
+    // --- Calibración con dos clics ---
+    [ObservableProperty] private bool _modoCalibracion;
+    public Punto2D? CalibPunto1 { get; private set; }
+    public Punto2D? CalibPunto2 { get; private set; }
 
     /// <summary>Ángulo/posición del corte para la muestra que se cree desde la imagen.</summary>
     [ObservableProperty] private double _angulo;
 
-    [ObservableProperty] private Herramienta _herramienta = Herramienta.DatumA;
     [ObservableProperty] private string _estado = "Elige una carpeta de imágenes.";
     [ObservableProperty] private string _medidasPreview = "";
+    [ObservableProperty] private string _pista = "";
 
     /// <summary>Color elegido por el usuario para los marcadores de medición sobre la imagen.</summary>
     [ObservableProperty]
@@ -100,11 +170,33 @@ public partial class VisorImagenViewModel : ObservableObject
 
     [ObservableProperty] private PerfilMicroscopioModel? _perfilSeleccionado;
 
-    partial void OnPerfilSeleccionadoChanged(PerfilMicroscopioModel? value) => AplicarPerfil(value);
+    partial void OnPerfilSeleccionadoChanged(PerfilMicroscopioModel? value)
+    {
+        EliminarPerfilCommand.NotifyCanExecuteChanged();
+        AplicarPerfil(value);
+    }
+
+    /// <summary>Confirmación Sí/No (sustituible en pruebas).</summary>
+    public Func<string, bool> Confirmar { get; set; } = mensaje =>
+        MessageBox.Show(mensaje, "Concéntrica", MessageBoxButton.YesNo, MessageBoxImage.Question,
+            MessageBoxResult.No) == MessageBoxResult.Yes;
 
     public ObservableCollection<string> Miniaturas { get; } = new();
-    public ObservableCollection<MarcaVisual> Marcas { get; } = new();
     public ObservableCollection<PerfilMicroscopioModel> CatalogoPerfiles { get; } = new();
+    public IReadOnlyList<PasoMarca> Pasos { get; }
+
+    /// <summary>Paso que recibirá el próximo clic; null = en reposo (no se sobrescribe nada).</summary>
+    public Herramienta? PasoActivo => _sesion.Paso;
+
+    /// <summary>Marca elegida para Supr.</summary>
+    public Herramienta? MarcaSeleccionada { get; private set; }
+
+    public Punto2D? Marca(Herramienta h) => _sesion.Puntos[(int)h];
+
+    /// <summary>Las marcas, la selección o la calibración cambiaron: hay que reposicionar el overlay.</summary>
+    public event EventHandler? MarcasCambiadas;
+
+    // ── Carpeta e imagen ─────────────────────────────────────────────────────────
 
     [RelayCommand]
     private void ElegirCarpeta()
@@ -112,82 +204,306 @@ public partial class VisorImagenViewModel : ObservableObject
         var dlg = new OpenFolderDialog { Title = "Elige la carpeta de imágenes del microscopio" };
         if (dlg.ShowDialog() != true) return;
 
+        List<string> archivos;
+        try
+        {
+            archivos = Directory.EnumerateFiles(dlg.FolderName)
+                .Where(f => Extensiones.Contains(Path.GetExtension(f).ToLowerInvariant()))
+                .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Estado = $"No se pudo leer la carpeta: {ex.Message}";
+            return;
+        }
+
         CarpetaImagenes = dlg.FolderName;
         Miniaturas.Clear();
-        foreach (string f in Directory.EnumerateFiles(CarpetaImagenes)
-                     .Where(f => Extensiones.Contains(Path.GetExtension(f).ToLowerInvariant()))
-                     .OrderBy(f => f))
-            Miniaturas.Add(f);
-
-        Estado = Miniaturas.Count == 0
+        foreach (string f in archivos) Miniaturas.Add(f);
+        RutaSeleccionada = archivos.FirstOrDefault();
+        Estado = archivos.Count == 0
             ? "No hay imágenes (PNG/JPG/TIFF) en la carpeta."
-            : $"{Miniaturas.Count} imágenes. Selecciona una y marca el datum.";
+            : $"{archivos.Count} imágenes.";
+    }
+
+    [RelayCommand]
+    private void ImagenAnterior() => MoverImagen(-1);
+
+    [RelayCommand]
+    private void ImagenSiguiente() => MoverImagen(1);
+
+    private void MoverImagen(int delta)
+    {
+        if (Miniaturas.Count == 0) return;
+        int i = RutaSeleccionada is null ? -1 : Miniaturas.IndexOf(RutaSeleccionada);
+        RutaSeleccionada = Miniaturas[Math.Clamp(i + delta, 0, Miniaturas.Count - 1)];
     }
 
     partial void OnRutaSeleccionadaChanged(string? value)
     {
-        LimpiarMarcas();
+        // Cada imagen conserva sus marcas durante la sesión.
+        if (value is null) _sesion = new SesionImagen();
+        else if (_sesiones.TryGetValue(value, out var guardada)) _sesion = guardada;
+        else _sesiones[value] = _sesion = new SesionImagen();
+
+        MarcaSeleccionada = null;
+        CancelarCalibracionInterna();
         Estado = value is null ? "" : $"Imagen: {Path.GetFileName(value)}";
+        _ = CargarImagenAsync(value);
+        Refrescar();
     }
 
-    partial void OnEscalaMmPorPixelChanged(double value)
+    private async Task CargarImagenAsync(string? ruta)
     {
-        _marcas.EscalaMmPorPixel = value;
-        RefrescarPreview();
+        int turno = ++_cargaActual;
+        ImagenActual = null; // sin imagen vieja: ningún clic puede caer en la equivocada
+        ErrorImagen = null;
+        Cargando = ruta is not null;
+        if (ruta is null) return;
+
+        ResultadoCarga r;
+        await _turnoCarga.WaitAsync();
+        try
+        {
+            if (turno != _cargaActual) return;
+            r = await Task.Run(() => CargadorImagen.Cargar(ruta));
+        }
+        finally { _turnoCarga.Release(); }
+        if (turno != _cargaActual) return; // el usuario ya pasó a otra imagen
+
+        Cargando = false;
+        ErrorImagen = r.Error;
+        ImagenActual = r.Imagen;
+        if (r.Error is not null) Estado = r.Error;
+        Refrescar();
+    }
+
+    // ── Marcas ───────────────────────────────────────────────────────────────────
+
+    /// <summary>Fija el punto del paso activo (o de la calibración) en el píxel dado.</summary>
+    public void FijarPunto(double x, double y)
+    {
+        if (ImagenActual is { } img && (x < 0 || y < 0 || x > img.PixelWidth || y > img.PixelHeight))
+            return;
+        var p = new Punto2D(x, y);
+
+        if (ModoCalibracion)
+        {
+            FijarPuntoCalibracion(p);
+            return;
+        }
+        if (PasoActivo is not { } paso)
+        {
+            Estado = "No hay paso activo: elige un paso de la lista para volver a marcarlo.";
+            return;
+        }
+        Poner(paso, p);
+    }
+
+    private void Poner(Herramienta paso, Punto2D p)
+    {
+        GuardarInstantanea();
+        _sesion.Puntos[(int)paso] = p;
+        MarcaSeleccionada = paso;
+        _sesion.Paso = SiguienteSinMarcar(paso);
+        Refrescar();
+    }
+
+    private Herramienta? SiguienteSinMarcar(Herramienta desde)
+    {
+        for (int k = 1; k < TotalMarcas; k++)
+        {
+            int i = ((int)desde + k) % TotalMarcas;
+            if (_sesion.Puntos[i] is null) return (Herramienta)i;
+        }
+        return null;
     }
 
     [RelayCommand]
-    private void Calibrar()
+    private void ActivarPaso(Herramienta paso)
     {
-        try
-        {
-            EscalaMmPorPixel = Core.Imagen.PerfilMicroscopio.CalibrarEscala(CalibPixeles, CalibMm);
-            Estado = $"Escala calibrada: {EscalaMmPorPixel:0.######} mm/px.";
-        }
-        catch (ArgumentOutOfRangeException)
-        {
-            Estado = "Píxeles medidos debe ser > 0.";
-        }
+        CancelarCalibracionInterna();
+        _sesion.Paso = paso;
+        MarcaSeleccionada = Marca(paso) is null ? null : paso;
+        Refrescar();
     }
 
-    /// <summary>Fija la marca de la herramienta activa en el píxel dado y avanza a la siguiente.</summary>
-    public void FijarPunto(double x, double y)
+    /// <summary>Copia el punto del paso anterior (en algunos modelos dos marcas coinciden).</summary>
+    [RelayCommand]
+    private void UsarPuntoAnterior()
     {
-        var p = new Punto2D(x, y);
-        switch (Herramienta)
+        if (ModoCalibracion || PasoActivo is not { } paso) return;
+        if (paso == Herramienta.DatumA || Marca(paso - 1) is not { } anterior)
         {
-            case Herramienta.DatumA: _marcas.DatumA = p; Herramienta = Herramienta.DatumB; break;
-            case Herramienta.DatumB: _marcas.DatumB = p; Herramienta = Herramienta.BordeCercano; break;
-            case Herramienta.BordeCercano: _marcas.BordeCercano = p; Herramienta = Herramienta.BordeLejano; break;
-            case Herramienta.BordeLejano: _marcas.BordeLejano = p; Herramienta = Herramienta.SuperficieA; break;
-            case Herramienta.SuperficieA: _marcas.SuperficieA = p; Herramienta = Herramienta.SuperficieB; break;
-            case Herramienta.SuperficieB: _marcas.SuperficieB = p; Herramienta = Herramienta.Fondo; break;
-            case Herramienta.Fondo: _marcas.Fondo = p; Herramienta = Herramienta.Corona; break;
-            case Herramienta.Corona: _marcas.Corona = p; break;
+            Estado = "No hay un punto anterior que copiar.";
+            return;
         }
-        _marcas.EscalaMmPorPixel = EscalaMmPorPixel;
-        RefrescarMarcas();
-        RefrescarPreview();
+        Poner(paso, anterior);
+    }
+
+    /// <summary>Marca más cercana al píxel dentro del radio; prefiere la seleccionada.</summary>
+    public Herramienta? BuscarMarca(double x, double y, double radioPx)
+    {
+        Herramienta? mejor = null;
+        double distancia = radioPx;
+        for (int i = TotalMarcas - 1; i >= 0; i--)
+        {
+            if (_sesion.Puntos[i] is not { } p) continue;
+            double d = GeometriaImagen.Distancia(p, new Punto2D(x, y));
+            if (d > radioPx) continue;
+            if (MarcaSeleccionada == (Herramienta)i) return MarcaSeleccionada;
+            if (d < distancia || mejor is null) { mejor = (Herramienta)i; distancia = d; }
+        }
+        return mejor;
+    }
+
+    public void SeleccionarMarca(Herramienta h)
+    {
+        MarcaSeleccionada = h;
+        Refrescar();
+    }
+
+    /// <summary>Registra el estado previo antes de arrastrar una marca.</summary>
+    public void IniciarArrastre(Herramienta h)
+    {
+        GuardarInstantanea();
+        SeleccionarMarca(h);
+    }
+
+    public void MoverMarca(Herramienta h, double x, double y)
+    {
+        if (ImagenActual is { } img)
+        {
+            x = Math.Clamp(x, 0, img.PixelWidth);
+            y = Math.Clamp(y, 0, img.PixelHeight);
+        }
+        _sesion.Puntos[(int)h] = new Punto2D(x, y);
+        Refrescar();
+    }
+
+    [RelayCommand]
+    private void EliminarMarca()
+    {
+        var objetivo = MarcaSeleccionada ?? PasoActivo;
+        if (objetivo is not { } h || Marca(h) is null) return;
+        GuardarInstantanea();
+        _sesion.Puntos[(int)h] = null;
+        _sesion.Paso = h;
+        MarcaSeleccionada = null;
+        Refrescar();
     }
 
     [RelayCommand]
     private void LimpiarMarcas()
     {
-        _marcas = new MarcasMedicion { EscalaMmPorPixel = EscalaMmPorPixel };
-        Herramienta = Herramienta.DatumA;
-        RefrescarMarcas();
-        MedidasPreview = "";
+        CancelarCalibracionInterna();
+        if (_sesion.Puntos.Any(p => p is not null)) GuardarInstantanea();
+        _sesion.Puntos = new Punto2D?[TotalMarcas];
+        _sesion.Paso = Herramienta.DatumA;
+        MarcaSeleccionada = null;
+        Refrescar();
     }
+
+    private Instantanea Actual() => new((Punto2D?[])_sesion.Puntos.Clone(), _sesion.Paso);
+
+    private void GuardarInstantanea()
+    {
+        _sesion.Deshacer.Add(Actual());
+        if (_sesion.Deshacer.Count > LimiteDeshacer) _sesion.Deshacer.RemoveAt(0);
+        _sesion.Rehacer.Clear();
+    }
+
+    [RelayCommand(CanExecute = nameof(PuedeDeshacer))]
+    private void Deshacer() => Restaurar(_sesion.Deshacer, _sesion.Rehacer);
+
+    [RelayCommand(CanExecute = nameof(PuedeRehacer))]
+    private void Rehacer() => Restaurar(_sesion.Rehacer, _sesion.Deshacer);
+
+    private bool PuedeDeshacer() => _sesion.Deshacer.Count > 0;
+    private bool PuedeRehacer() => _sesion.Rehacer.Count > 0;
+
+    private void Restaurar(List<Instantanea> origen, List<Instantanea> destino)
+    {
+        if (origen.Count == 0) return;
+        destino.Add(Actual());
+        var i = origen[^1];
+        origen.RemoveAt(origen.Count - 1);
+        _sesion.Puntos = (Punto2D?[])i.Puntos.Clone();
+        _sesion.Paso = i.Paso;
+        MarcaSeleccionada = null;
+        Refrescar();
+    }
+
+    private MarcasMedicion Marcas() => new()
+    {
+        DatumA = Marca(Herramienta.DatumA),
+        DatumB = Marca(Herramienta.DatumB),
+        BordeCercano = Marca(Herramienta.BordeCercano),
+        BordeLejano = Marca(Herramienta.BordeLejano),
+        SuperficieA = Marca(Herramienta.SuperficieA),
+        SuperficieB = Marca(Herramienta.SuperficieB),
+        Fondo = Marca(Herramienta.Fondo),
+        Corona = Marca(Herramienta.Corona),
+        EscalaMmPorPixel = EscalaMmPorPixel
+    };
+
+    private void Refrescar()
+    {
+        if (Pasos is null) return;
+        foreach (var paso in Pasos)
+            paso.Estado = paso.Herramienta == PasoActivo ? EstadoPaso.Actual
+                : Marca(paso.Herramienta) is null ? EstadoPaso.Pendiente : EstadoPaso.Hecho;
+
+        var med = Marcas().AMedicion();
+        if (med is null)
+            MedidasPreview = "Marca datum A/B y ambos bordes para ver medidas.";
+        else
+        {
+            string prof = med.ProfundidadMm is double p ? $"{p:0.000} mm" : "— (Sup. + Fondo)";
+            string exc = med.ExcesoCordonMm is double e ? $"{e:0.000} mm" : "— (Sup. + Corona)";
+            MedidasPreview =
+                $"Borde cercano: {med.DistanciaBordeCercanoMm:0.000} mm\n" +
+                $"Borde lejano:  {med.DistanciaBordeLejanoMm:0.000} mm\n" +
+                $"Profundidad:   {prof}\n" +
+                $"Exceso cordón: {exc}";
+        }
+
+        Pista = ModoCalibracion
+            ? CalibPunto1 is null ? "Calibración: clic en el primer extremo de la longitud conocida."
+                : CalibPunto2 is null ? "Calibración: clic en el segundo extremo."
+                : "Calibración: escribe los mm reales y pulsa Aplicar (Esc cancela)."
+            : PasoActivo is { } h
+                ? $"{(int)h + 1}/8 · {Pasos[(int)h].Nombre}{(Pasos[(int)h].Opcional ? " (opcional)" : "")}: {Pasos[(int)h].Instruccion}"
+                : "Marcas completas. Crea la muestra (Enter) o elige un paso para corregirlo.";
+
+        CrearMuestraCommand.NotifyCanExecuteChanged();
+        ActualizarMuestraCommand.NotifyCanExecuteChanged();
+        DeshacerCommand.NotifyCanExecuteChanged();
+        RehacerCommand.NotifyCanExecuteChanged();
+        MarcasCambiadas?.Invoke(this, EventArgs.Empty);
+    }
+
+    // ── Muestras ─────────────────────────────────────────────────────────────────
+
+    private bool PuedeVolcar() => Marcas().TieneBase;
+
+    private static bool MismaImagen(string? a, string? b) =>
+        string.Equals(Path.GetFileName(a), Path.GetFileName(b), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Siempre CREA una muestra nueva (un corte = una imagen) y la deja seleccionada.</summary>
     [RelayCommand(CanExecute = nameof(PuedeVolcar))]
     private void CrearMuestra()
     {
-        if (MedicionActual() is not { } med)
+        if (Marcas().AMedicion() is not { } med)
         {
             Estado = "Marca datum A/B y ambos bordes antes de crear.";
             return;
         }
+        if (RutaSeleccionada is not null
+            && _main.Muestras.FirstOrDefault(m => m.RutaImagen is not null && MismaImagen(m.RutaImagen, RutaSeleccionada)) is { } previa
+            && !Confirmar($"La muestra #{previa.NumeroMuestra} ya usa esta imagen. ¿Crear otra muestra con ella?"))
+            return;
 
         var vm = new MuestraViewModel
         {
@@ -197,8 +513,8 @@ public partial class VisorImagenViewModel : ObservableObject
         Volcar(vm, med);
         _main.Muestras.Add(vm);
         _main.MuestraSeleccionada = vm;
-        Estado = $"Muestra #{vm.NumeroMuestra} creada desde la imagen (ángulo {Angulo:0.#}).";
-        LimpiarMarcas(); // listo para el siguiente corte sin duplicar por error
+        Estado = $"Muestra #{vm.NumeroMuestra} creada (ángulo {Angulo:0.#}).{Faltantes(med, nueva: true)}";
+        SugerirAngulo();
     }
 
     /// <summary>Vuelca la medición sobre la muestra ya seleccionada en la tabla (corrección).</summary>
@@ -210,19 +526,27 @@ public partial class VisorImagenViewModel : ObservableObject
             Estado = "No hay muestra seleccionada en la tabla. Usa 'Crear muestra'.";
             return;
         }
-        if (MedicionActual() is not { } med)
+        if (Marcas().AMedicion() is not { } med)
         {
             Estado = "Marca datum A/B y ambos bordes antes de actualizar.";
             return;
         }
+        if (vm.RutaImagen is not null && RutaSeleccionada is not null && !MismaImagen(vm.RutaImagen, RutaSeleccionada)
+            && !Confirmar($"La muestra #{vm.NumeroMuestra} está ligada a «{Path.GetFileName(vm.RutaImagen)}». " +
+                          $"¿Sustituirla por «{Path.GetFileName(RutaSeleccionada)}»?"))
+            return;
+
         Volcar(vm, med);
-        Estado = $"Muestra #{vm.NumeroMuestra} actualizada desde la imagen.";
+        Estado = $"Muestra #{vm.NumeroMuestra} actualizada.{Faltantes(med, nueva: false)}";
     }
 
-    private MedicionEnPantalla? MedicionActual()
+    private static string Faltantes(MedicionEnPantalla med, bool nueva)
     {
-        _marcas.EscalaMmPorPixel = EscalaMmPorPixel;
-        return _marcas.AMedicion();
+        var faltan = new List<string>();
+        if (med.ProfundidadMm is null) faltan.Add("profundidad (falta Fondo o superficie)");
+        if (med.ExcesoCordonMm is null) faltan.Add("exceso de cordón (falta Corona o superficie)");
+        if (faltan.Count == 0) return "";
+        return $" Sin medir: {string.Join(" y ", faltan)}; {(nueva ? "quedó en 0" : "se conservó el valor anterior")}.";
     }
 
     private void Volcar(MuestraViewModel vm, MedicionEnPantalla med)
@@ -237,106 +561,163 @@ public partial class VisorImagenViewModel : ObservableObject
         if (med.ProfundidadMm is double) vm.Profundidad = m.Profundidad;
         if (med.ExcesoCordonMm is double) vm.ExcesoCordon = m.ExcesoCordon;
         vm.MarcasMedicion = m.MarcasMedicion;
+        vm.RutaOverlay = null; // el overlay anterior ya no corresponde
         if (RutaSeleccionada is not null)
             vm.RutaImagen = RutaSeleccionada; // ruta absoluta; EstudioRepositorio la relativizará al guardar
     }
 
-    private bool PuedeVolcar() => _marcas.TieneBase;
-
-    private void RefrescarMarcas()
+    /// <summary>Avanza el ángulo con el paso entre las dos últimas muestras (90° por defecto en circular).</summary>
+    private void SugerirAngulo()
     {
-        Marcas.Clear();
-        Agregar("DatumA", _marcas.DatumA);
-        Agregar("DatumB", _marcas.DatumB);
-        Agregar("Cercano", _marcas.BordeCercano);
-        Agregar("Lejano", _marcas.BordeLejano);
-        Agregar("Sup.A", _marcas.SuperficieA);
-        Agregar("Sup.B", _marcas.SuperficieB);
-        Agregar("Fondo", _marcas.Fondo);
-        Agregar("Corona", _marcas.Corona);
-        CrearMuestraCommand.NotifyCanExecuteChanged();
-        ActualizarMuestraCommand.NotifyCanExecuteChanged();
-
-        void Agregar(string etiqueta, Punto2D? p)
-        {
-            if (p is { } q) Marcas.Add(new MarcaVisual { Etiqueta = etiqueta, X = q.X, Y = q.Y });
-        }
+        var m = _main.Muestras;
+        bool circular = _main.Tipo == TipoSoldadura.Circular;
+        double paso = m.Count >= 2 ? m[^1].AnguloOPosicion - m[^2].AnguloOPosicion : 0;
+        if (circular && paso == 0) paso = 90;
+        double siguiente = m[^1].AnguloOPosicion + paso;
+        Angulo = circular ? ((siguiente % 360) + 360) % 360 : siguiente;
     }
 
-    private void RefrescarPreview()
+    // ── Calibración ──────────────────────────────────────────────────────────────
+
+    [RelayCommand]
+    private void IniciarCalibracion()
     {
-        _marcas.EscalaMmPorPixel = EscalaMmPorPixel;
-        var med = _marcas.AMedicion();
-        if (med is null)
+        CancelarCalibracionInterna();
+        ModoCalibracion = true;
+        Refrescar();
+    }
+
+    [RelayCommand]
+    private void CancelarCalibracion()
+    {
+        CancelarCalibracionInterna();
+        Refrescar();
+    }
+
+    private void CancelarCalibracionInterna()
+    {
+        ModoCalibracion = false;
+        CalibPunto1 = CalibPunto2 = null;
+        CalibPixeles = 0;
+    }
+
+    private void FijarPuntoCalibracion(Punto2D p)
+    {
+        if (CalibPunto1 is null || CalibPunto2 is not null)
         {
-            MedidasPreview = "Marca datum A/B y ambos bordes para ver medidas.";
+            CalibPunto1 = p;
+            CalibPunto2 = null;
+            CalibPixeles = 0;
+        }
+        else
+        {
+            CalibPunto2 = p;
+            CalibPixeles = GeometriaImagen.Distancia(CalibPunto1.Value, p);
+        }
+        Refrescar();
+    }
+
+    [RelayCommand]
+    private void Calibrar()
+    {
+        if (!(CalibPixeles > 0))
+        {
+            Estado = "Marca con dos clics los extremos de una longitud conocida.";
             return;
         }
-        string prof = med.ProfundidadMm is double p ? $"{p:0.000} mm" : "(marca Sup.A/B + Fondo)";
-        string exc = med.ExcesoCordonMm is double e ? $"{e:0.000} mm" : "(marca Sup.A/B + Corona)";
-        MedidasPreview =
-            $"Borde cercano: {med.DistanciaBordeCercanoMm:0.000} mm\n" +
-            $"Borde lejano:  {med.DistanciaBordeLejanoMm:0.000} mm\n" +
-            $"Profundidad:   {prof}\n" +
-            $"Exceso cordón: {exc}";
+        if (!EsEscalaValida(CalibMm / CalibPixeles))
+        {
+            Estado = "Los mm conocidos deben ser un número mayor que cero.";
+            return;
+        }
+        EscalaMmPorPixel = PerfilMicroscopioModel.CalibrarEscala(CalibPixeles, CalibMm);
+        Estado = $"Escala calibrada: {EscalaMmPorPixel:0.######} mm/px.";
+        CancelarCalibracion();
     }
 
-    // --- Catálogo de perfiles de microscopio ---
+    private static bool EsEscalaValida(double v) => double.IsFinite(v) && v > 0;
+
+    // ── Catálogo de perfiles de microscopio ──────────────────────────────────────
 
     [RelayCommand]
     private void GuardarPerfil()
     {
-        string raiz = _main.RaizHistorial;
-        if (string.IsNullOrWhiteSpace(raiz))
-        {
-            Estado = "Elige la carpeta raíz del historial antes de guardar el perfil.";
-            return;
-        }
         var perfil = new PerfilMicroscopioModel
         {
             Nombre = PerfilMicroscopio,
             Objetivo = Objetivo,
             EscalaMmPorPixel = EscalaMmPorPixel
         };
-        string ruta = RutaCatalogo(raiz);
-        var lista = LeerCatalogo(ruta);
-        lista.RemoveAll(p => p.Nombre == perfil.Nombre && p.Objetivo == perfil.Objetivo);
-        lista.Add(perfil);
-        EscribirCatalogo(ruta, lista);
-        RefrescarCatalogoEnUI(lista);
-        Estado = $"Perfil '{perfil.Nombre} {perfil.Objetivo}' guardado en el catálogo.";
+        ModificarCatalogo(lista =>
+        {
+            lista.RemoveAll(p => p.Nombre == perfil.Nombre && p.Objetivo == perfil.Objetivo);
+            lista.Add(perfil);
+        }, $"Perfil '{perfil.Nombre} {perfil.Objetivo}' guardado en el catálogo.");
+    }
+
+    [RelayCommand(CanExecute = nameof(HayPerfilSeleccionado))]
+    private void EliminarPerfil()
+    {
+        if (PerfilSeleccionado is not { } sel) return;
+        if (!Confirmar($"¿Eliminar el perfil '{sel.Nombre} {sel.Objetivo}' del catálogo?")) return;
+        ModificarCatalogo(lista => lista.RemoveAll(p => p.Nombre == sel.Nombre && p.Objetivo == sel.Objetivo),
+            $"Perfil '{sel.Nombre} {sel.Objetivo}' eliminado.");
+    }
+
+    private bool HayPerfilSeleccionado() => PerfilSeleccionado is not null;
+
+    private void ModificarCatalogo(Action<List<PerfilMicroscopioModel>> cambio, string mensaje)
+    {
+        string? raiz = _main?.RaizHistorial;
+        if (string.IsNullOrWhiteSpace(raiz))
+        {
+            Estado = "Elige la carpeta raíz del historial antes de usar el catálogo.";
+            return;
+        }
+        try
+        {
+            var lista = CatalogoMicroscopio.Leer(raiz, out var aviso);
+            cambio(lista);
+            CatalogoMicroscopio.Escribir(raiz, lista);
+            RefrescarCatalogoEnUI(lista);
+            Estado = aviso is null ? mensaje : $"{aviso} {mensaje}";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Estado = $"No se pudo actualizar el catálogo: {ex.Message}";
+        }
     }
 
     [RelayCommand]
     private void RefrescarCatalogo()
     {
-        string raiz = _main.RaizHistorial;
+        string? raiz = _main?.RaizHistorial;
         if (string.IsNullOrWhiteSpace(raiz)) return;
-        RefrescarCatalogoEnUI(LeerCatalogo(RutaCatalogo(raiz)));
+        try
+        {
+            RefrescarCatalogoEnUI(CatalogoMicroscopio.Leer(raiz, out var aviso));
+            if (aviso is not null) Estado = aviso;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Estado = $"No se pudo leer el catálogo: {ex.Message}";
+        }
     }
 
     [RelayCommand]
     private void AplicarPerfil(PerfilMicroscopioModel? perfil)
     {
         if (perfil is null) return;
+        if (!EsEscalaValida(perfil.EscalaMmPorPixel))
+        {
+            Estado = $"El perfil '{perfil.Nombre} {perfil.Objetivo}' tiene una escala no válida.";
+            return;
+        }
         PerfilMicroscopio = perfil.Nombre;
         Objetivo = perfil.Objetivo;
         EscalaMmPorPixel = perfil.EscalaMmPorPixel;
         Estado = $"Perfil '{perfil.Nombre} {perfil.Objetivo}': {EscalaMmPorPixel:0.######} mm/px.";
     }
-
-    private static string RutaCatalogo(string raiz) =>
-        Path.Combine(raiz, "perfiles-microscopio.json");
-
-    private static List<PerfilMicroscopioModel> LeerCatalogo(string ruta)
-    {
-        if (!File.Exists(ruta)) return new();
-        try { return JsonSerializer.Deserialize<List<PerfilMicroscopioModel>>(File.ReadAllText(ruta)) ?? new(); }
-        catch { return new(); }
-    }
-
-    private static void EscribirCatalogo(string ruta, List<PerfilMicroscopioModel> lista) =>
-        File.WriteAllText(ruta, JsonSerializer.Serialize(lista, new JsonSerializerOptions { WriteIndented = true }));
 
     private void RefrescarCatalogoEnUI(List<PerfilMicroscopioModel> lista)
     {

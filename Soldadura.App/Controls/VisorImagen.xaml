@@ -3,164 +3,376 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:sys="clr-namespace:System;assembly=mscorlib"
              xmlns:vm="clr-namespace:Soldadura.App.ViewModels"
-             xmlns:conv="clr-namespace:Soldadura.App.Converters">
+             xmlns:conv="clr-namespace:Soldadura.App.Converters"
+             xmlns:img="clr-namespace:Soldadura.App.Imagen"
+             Focusable="True" FocusVisualStyle="{x:Null}">
     <UserControl.Resources>
         <conv:DoubleFlexibleConverter x:Key="Dbl"/>
         <conv:FileNameConverter x:Key="FileName"/>
         <conv:ColorMarcaABrushConverter x:Key="ColorMarcaABrush"/>
-        <ObjectDataProvider x:Key="Herramientas" MethodName="GetValues" ObjectType="{x:Type sys:Enum}">
-            <ObjectDataProvider.MethodParameters>
-                <x:Type TypeName="vm:Herramienta"/>
-            </ObjectDataProvider.MethodParameters>
-        </ObjectDataProvider>
+        <BooleanToVisibilityConverter x:Key="Visible"/>
         <ObjectDataProvider x:Key="ColoresMarca" MethodName="GetValues" ObjectType="{x:Type sys:Enum}">
             <ObjectDataProvider.MethodParameters>
                 <x:Type TypeName="vm:ColorMarca"/>
             </ObjectDataProvider.MethodParameters>
         </ObjectDataProvider>
+
+        <Style TargetType="TextBlock" x:Key="Titulo">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,8,0,4"/>
+            <Setter Property="Foreground" Value="{DynamicResource PincelTextoPrimario}"/>
+        </Style>
+        <Style TargetType="TextBlock" x:Key="Etiqueta">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource PincelTextoSecundario}"/>
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Background" Value="{DynamicResource PincelFondoControl}"/>
+            <Setter Property="Foreground" Value="{DynamicResource PincelTextoPrimario}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource PincelBorde}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource PincelTextoPrimario}"/>
+            <Setter Property="Padding" Value="3,2"/>
+        </Style>
+
+        <!-- Plantillas propias: la de Windows impone un azul claro al pasar el ratón. -->
+        <ControlTemplate x:Key="PlantillaPlana" TargetType="Button">
+            <Border x:Name="fondo" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter TargetName="fondo" Property="BorderBrush" Value="{DynamicResource PincelPrimario}"/>
+                </Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                    <Setter TargetName="fondo" Property="BorderBrush" Value="{DynamicResource PincelPrimario}"/>
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.45"/>
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
+
+        <Style x:Key="BtnPrimario" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource PincelPrimario}"/>
+            <Setter Property="Foreground" Value="{DynamicResource PincelSobrePrimario}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource PincelPrimario}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="10,7"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="Template" Value="{StaticResource PlantillaPlana}"/>
+        </Style>
+
+        <Style x:Key="BtnPaso" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource PincelFondoControl}"/>
+            <Setter Property="Foreground" Value="{DynamicResource PincelTextoPrimario}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource PincelBorde}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="6,3"/>
+            <Setter Property="Margin" Value="0,0,0,3"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template" Value="{StaticResource PlantillaPlana}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Estado}" Value="Actual">
+                    <Setter Property="Background" Value="{DynamicResource PincelSeleccion}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource PincelPrimario}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Estado}" Value="Hecho">
+                    <Setter Property="Background" Value="{DynamicResource PincelOkSuave}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
     </UserControl.Resources>
 
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
+    <Grid Background="{DynamicResource PincelFondoPanel}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="150"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="270"/>
+        </Grid.ColumnDefinitions>
 
-        <!-- Barra de herramientas -->
-        <WrapPanel Grid.Row="0" Margin="0,0,0,6">
-            <Button Content="Elegir carpeta…" Command="{Binding ElegirCarpetaCommand}" Padding="6,2"/>
-            <Button Content="Ajustar" Click="OnAjustar" Padding="6,2" Margin="6,0,0,0"/>
-            <Button Content="1:1" Click="OnUnoAUno" Padding="6,2" Margin="6,0,0,0"/>
-            <TextBlock Text="Herramienta:" VerticalAlignment="Center" Margin="12,0,4,0"/>
-            <ComboBox ItemsSource="{Binding Source={StaticResource Herramientas}}"
-                      SelectedItem="{Binding Herramienta}" Width="120"/>
-            <Button Content="Limpiar marcas" Command="{Binding LimpiarMarcasCommand}" Padding="6,2" Margin="6,0,0,0"/>
-            <TextBlock Text="Color marcas:" VerticalAlignment="Center" Margin="12,0,4,0"/>
-            <ComboBox SelectedItem="{Binding ColorMarca}" Width="104"
-                      ItemsSource="{Binding Source={StaticResource ColoresMarca}}"
-                      ToolTip="Color de los marcadores de medición sobre la imagen.">
-                <ComboBox.ItemTemplate>
-                    <DataTemplate>
-                        <StackPanel Orientation="Horizontal">
-                            <Border Width="12" Height="12" Margin="0,0,6,0" CornerRadius="2"
-                                    BorderBrush="#888" BorderThickness="1"
-                                    Background="{Binding Converter={StaticResource ColorMarcaABrush}}"/>
-                            <TextBlock Text="{Binding}" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </DataTemplate>
-                </ComboBox.ItemTemplate>
-            </ComboBox>
-            <TextBlock Text="Áng/Pos:" VerticalAlignment="Center" Margin="12,0,4,0"/>
-            <TextBox Text="{Binding Angulo, Converter={StaticResource Dbl}, UpdateSourceTrigger=LostFocus}" Width="56"
-                     ToolTip="Ángulo (circular) o posición (lineal) del corte para la muestra que se cree."/>
-            <Button Content="Crear muestra" Command="{Binding CrearMuestraCommand}"
-                    Padding="6,2" Margin="6,0,0,0" FontWeight="Bold"
-                    ToolTip="Añade una muestra nueva a la tabla con el ángulo indicado (un corte = una imagen)."/>
-            <Button Content="Actualizar seleccionada" Command="{Binding ActualizarMuestraCommand}"
-                    Padding="6,2" Margin="6,0,0,0"
-                    ToolTip="Sobrescribe la muestra seleccionada en la tabla con esta medición (corrección)."/>
-        </WrapPanel>
-
-        <!-- Miniaturas + lienzo -->
-        <Grid Grid.Row="1">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="130"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-
-            <ListBox Grid.Column="0" ItemsSource="{Binding Miniaturas}"
-                     SelectedItem="{Binding RutaSeleccionada}" Margin="0,0,6,0"
-                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <!-- Miniaturas (virtualizadas) -->
+        <DockPanel Grid.Column="0" Margin="0,0,6,0">
+            <Button DockPanel.Dock="Top" Content="Elegir carpeta…" Command="{Binding ElegirCarpetaCommand}"
+                    Margin="0,0,0,6" ToolTip="Carpeta con las imágenes del microscopio (PNG, JPG, TIFF)."/>
+            <ListBox x:Name="miniaturas" ItemsSource="{Binding Miniaturas}" SelectedItem="{Binding RutaSeleccionada}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     Background="{DynamicResource PincelFondoControl}" BorderBrush="{DynamicResource PincelBorde}"
+                     VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                     ToolTip="Imágenes · ← → para cambiar">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="marco" Padding="3" BorderThickness="2" BorderBrush="Transparent" Background="Transparent">
+                                        <ContentPresenter/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="marco" Property="Background" Value="{DynamicResource PincelSeleccion}"/>
+                                            <Setter TargetName="marco" Property="BorderBrush" Value="{DynamicResource PincelPrimario}"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.ItemContainerStyle>
                 <ListBox.ItemTemplate>
                     <DataTemplate>
-                        <StackPanel Width="104">
-                            <Image Source="{Binding}" Height="72" Stretch="Uniform"/>
-                            <TextBlock Text="{Binding Converter={StaticResource FileName}}"
-                                       FontSize="10" TextTrimming="CharacterEllipsis"/>
+                        <StackPanel Width="118">
+                            <img:Miniatura Ruta="{Binding}"/>
+                            <TextBlock Text="{Binding Converter={StaticResource FileName}}" FontSize="10"
+                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding}"
+                                       Foreground="{DynamicResource PincelTextoPrimario}"/>
                         </StackPanel>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
+        </DockPanel>
 
-            <Border Grid.Column="1" x:Name="viewport" Background="#222" ClipToBounds="True"
-                    MouseWheel="OnWheel" MouseLeftButtonDown="OnMouseDown"
-                    MouseLeftButtonUp="OnMouseUp" MouseMove="OnMouseMove" Cursor="Cross"
-                    SizeChanged="OnViewportSizeChanged">
-                <Grid>
-                    <Canvas x:Name="lienzo" HorizontalAlignment="Left" VerticalAlignment="Top">
-                        <Canvas.RenderTransform>
-                            <TransformGroup>
-                                <ScaleTransform x:Name="escala" ScaleX="1" ScaleY="1"/>
-                                <TranslateTransform x:Name="traslado" X="0" Y="0"/>
-                            </TransformGroup>
-                        </Canvas.RenderTransform>
-                        <Image x:Name="imagen" Stretch="None"/>
-                    </Canvas>
-                    <!-- Overlay de marcas (tamaño constante, no se escala) -->
-                    <Canvas x:Name="overlay" IsHitTestVisible="False"/>
-                </Grid>
-            </Border>
-        </Grid>
+        <!-- Barra + lienzo -->
+        <DockPanel Grid.Column="1">
+            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                <Button Content="Ajustar" Click="OnAjustar" ToolTip="Ajustar la imagen a la ventana."/>
+                <Button Content="1:1" Click="OnUnoAUno" Margin="4,0,0,0" ToolTip="Tamaño real (rueda del ratón: zoom; arrastrar: mover)."/>
+                <TextBlock x:Name="textoZoom" Style="{StaticResource Etiqueta}" MinWidth="48" Margin="6,0"
+                           ToolTip="Zoom actual."/>
+                <ComboBox SelectedItem="{Binding ColorMarca}" Width="104"
+                          ItemsSource="{Binding Source={StaticResource ColoresMarca}}"
+                          ToolTip="Color de los marcadores de medición sobre la imagen.">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal">
+                                <Border Width="12" Height="12" Margin="0,0,6,0" CornerRadius="2"
+                                        BorderBrush="{DynamicResource PincelBorde}" BorderThickness="1"
+                                        Background="{Binding Converter={StaticResource ColorMarcaABrush}}"/>
+                                <TextBlock Text="{Binding}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <Button Content="↶ Deshacer" Command="{Binding DeshacerCommand}" Margin="8,0,0,0" ToolTip="Deshacer (Ctrl+Z)"/>
+                <Button Content="↷ Rehacer" Command="{Binding RehacerCommand}" Margin="4,0,0,0" ToolTip="Rehacer (Ctrl+Y)"/>
+                <Button Content="Limpiar" Command="{Binding LimpiarMarcasCommand}" Margin="4,0,0,0"
+                        ToolTip="Quita todas las marcas de esta imagen (se puede deshacer con Ctrl+Z)."/>
+            </WrapPanel>
 
-        <!-- Microscopio / escala / preview -->
-        <Grid Grid.Row="2" Margin="0,6,0,0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
+            <Grid>
+                <Border x:Name="viewport" Background="#222" ClipToBounds="True"
+                        MouseWheel="OnWheel" MouseLeftButtonDown="OnMouseDown" LostMouseCapture="OnLostCapture"
+                        MouseLeftButtonUp="OnMouseUp" MouseMove="OnMouseMove" Cursor="Cross"
+                        SizeChanged="OnViewportSizeChanged">
+                    <Grid>
+                        <Canvas x:Name="lienzo" HorizontalAlignment="Left" VerticalAlignment="Top">
+                            <Canvas.RenderTransform>
+                                <TransformGroup>
+                                    <ScaleTransform x:Name="escala" ScaleX="1" ScaleY="1"/>
+                                    <TranslateTransform x:Name="traslado" X="0" Y="0"/>
+                                </TransformGroup>
+                            </Canvas.RenderTransform>
+                            <Image x:Name="imagen" Stretch="Fill"/>
+                        </Canvas>
+                        <!-- Overlay de marcas (tamaño constante, no se escala) -->
+                        <Canvas x:Name="overlay" IsHitTestVisible="False"/>
+                    </Grid>
+                </Border>
 
-            <StackPanel Grid.Column="0">
-                <TextBlock Text="Microscopio (escala mm/px)" FontWeight="Bold"/>
-                <StackPanel Orientation="Horizontal" Margin="0,2">
-                    <TextBlock Text="Perfil" Width="42" VerticalAlignment="Center"/>
-                    <TextBox Text="{Binding PerfilMicroscopio}" Width="90"/>
-                    <TextBlock Text="Obj." Width="32" VerticalAlignment="Center" Margin="6,0,0,0"/>
-                    <TextBox Text="{Binding Objetivo}" Width="50"/>
-                    <Button Content="Guardar perfil" Command="{Binding GuardarPerfilCommand}"
-                            Padding="4,1" Margin="6,0,0,0"
-                            ToolTip="Guarda el perfil actual (nombre + objetivo + mm/px) en el catálogo."/>
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="0,2">
-                    <TextBlock Text="mm/px" Width="42" VerticalAlignment="Center"/>
-                    <TextBox Text="{Binding EscalaMmPorPixel, Converter={StaticResource Dbl}, UpdateSourceTrigger=LostFocus}" Width="90"/>
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="0,2">
-                    <TextBlock Text="Calibrar:" Width="42" VerticalAlignment="Center"/>
-                    <TextBox Text="{Binding CalibPixeles, Converter={StaticResource Dbl}, UpdateSourceTrigger=LostFocus}" Width="60"/>
-                    <TextBlock Text="px =" VerticalAlignment="Center" Margin="4,0"/>
-                    <TextBox Text="{Binding CalibMm, Converter={StaticResource Dbl}, UpdateSourceTrigger=LostFocus}" Width="50"/>
-                    <TextBlock Text="mm" VerticalAlignment="Center" Margin="4,0"/>
-                    <Button Content="Calibrar" Command="{Binding CalibrarCommand}" Padding="6,1" Margin="6,0,0,0"/>
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="0,4">
-                    <TextBlock Text="Catálogo:" Width="52" VerticalAlignment="Center"/>
-                    <ComboBox ItemsSource="{Binding CatalogoPerfiles}"
-                              SelectedItem="{Binding PerfilSeleccionado}" Width="170"
-                              ToolTip="Selecciona un perfil guardado para cargarlo.">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock>
-                                    <Run Text="{Binding Nombre}"/>
-                                    <Run Text=" "/>
-                                    <Run Text="{Binding Objetivo}"/>
-                                    <Run Text=" ("/>
-                                    <Run Text="{Binding EscalaMmPorPixel, StringFormat={}{0:0.####}}"/>
-                                    <Run Text=" mm/px)"/>
-                                </TextBlock>
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
-                    <Button Content="↺" Command="{Binding RefrescarCatalogoCommand}"
-                            Padding="4,1" Margin="4,0,0,0" ToolTip="Recargar catálogo desde disco."/>
-                </StackPanel>
+                <!-- Pista: qué marcar ahora -->
+                <Border VerticalAlignment="Top" HorizontalAlignment="Center" Margin="8" Padding="10,5" CornerRadius="4"
+                        Background="{DynamicResource PincelFondoPanel}" Opacity="0.92" IsHitTestVisible="False">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ImagenActual}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock Text="{Binding Pista}" TextWrapping="Wrap" Foreground="{DynamicResource PincelTextoPrimario}"/>
+                </Border>
+
+                <!-- Estado vacío -->
+                <Border HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16" Padding="16" CornerRadius="6"
+                        Background="{DynamicResource PincelFondoPanel}">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding RutaSeleccionada}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <StackPanel MaxWidth="260">
+                        <TextBlock Text="Elige una carpeta de imágenes o selecciona una miniatura."
+                                   TextWrapping="Wrap" TextAlignment="Center" Margin="0,0,0,10"
+                                   Foreground="{DynamicResource PincelTextoPrimario}"/>
+                        <Button Content="Elegir carpeta…" Command="{Binding ElegirCarpetaCommand}" Style="{StaticResource BtnPrimario}"/>
+                    </StackPanel>
+                </Border>
+
+                <Border HorizontalAlignment="Center" VerticalAlignment="Center" Padding="14,8" CornerRadius="4"
+                        Background="{DynamicResource PincelFondoPanel}"
+                        Visibility="{Binding Cargando, Converter={StaticResource Visible}, FallbackValue=Collapsed}">
+                    <TextBlock Text="Cargando imagen…" Foreground="{DynamicResource PincelTextoPrimario}"/>
+                </Border>
+
+                <Border HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16" Padding="14" CornerRadius="4"
+                        Background="{DynamicResource PincelErrorSuave}" BorderBrush="{DynamicResource PincelError}" BorderThickness="1">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ErrorImagen}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock Text="{Binding ErrorImagen}" TextWrapping="Wrap" Foreground="{DynamicResource PincelError}"/>
+                </Border>
+            </Grid>
+        </DockPanel>
+
+        <!-- Panel derecho: pasos, medidas, muestra y escala -->
+        <ScrollViewer Grid.Column="2" Margin="8,0,0,0" VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel Margin="0,0,6,0">
+                <TextBlock Text="Marcas (teclas 1–8)" Style="{StaticResource Titulo}" Margin="0,0,0,4"/>
+                <ItemsControl ItemsSource="{Binding Pasos}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Style="{StaticResource BtnPaso}" CommandParameter="{Binding Herramienta}"
+                                    Command="{Binding DataContext.ActivarPasoCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
+                                <Button.ToolTip>
+                                    <TextBlock>
+                                        <Run Text="{Binding Instruccion, Mode=OneWay}"/>
+                                        <Run Text=" · Tecla"/>
+                                        <Run Text="{Binding Numero, Mode=OneWay}"/>
+                                    </TextBlock>
+                                </Button.ToolTip>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" Text="{Binding Simbolo}" Width="20" FontWeight="Bold"
+                                               VerticalAlignment="Center" Foreground="{DynamicResource PincelPrimario}"/>
+                                    <StackPanel>
+                                        <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource PincelTextoPrimario}">
+                                            <Run Text="{Binding Nombre, Mode=OneWay}"/>
+                                            <Run Text="{Binding Opcional, Mode=OneWay, Converter={x:Static img:TextoOpcional.Instancia}}"/>
+                                        </TextBlock>
+                                        <!-- La instrucción solo en el paso actual (las demás, en el tooltip) -->
+                                        <TextBlock Text="{Binding Instruccion}" FontSize="10" TextWrapping="Wrap">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{DynamicResource PincelTextoSecundario}"/>
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Estado}" Value="Actual">
+                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Content="Usar punto anterior (R)" Command="{Binding UsarPuntoAnteriorCommand}"
+                        ToolTip="Copia las coordenadas de la marca anterior en la actual (R). Supr elimina la marca seleccionada."/>
+
+                <TextBlock Text="Medidas en vivo" Style="{StaticResource Titulo}"/>
+                <Border Background="{DynamicResource PincelFondoLectura}" BorderBrush="{DynamicResource PincelBorde}"
+                        BorderThickness="1" CornerRadius="4" Padding="6">
+                    <TextBlock Text="{Binding MedidasPreview}" FontFamily="Consolas" FontSize="12" TextWrapping="Wrap"
+                               Foreground="{DynamicResource PincelTextoPrimario}"/>
+                </Border>
+
+                <Border Margin="0,8,0,0" Padding="6" CornerRadius="4" Background="{DynamicResource PincelAvisoSuave}">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding EscalaConfirmada}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock Text="⚠ Escala sin confirmar: calibra, aplica un perfil o escribe mm/px."
+                               TextWrapping="Wrap" Foreground="{DynamicResource PincelAviso}"/>
+                </Border>
+
+                <DockPanel Margin="0,8,0,6">
+                    <TextBlock Text="Ángulo / posición" Style="{StaticResource Etiqueta}" Margin="0,0,8,0"/>
+                    <TextBox x:Name="cajaAngulo" Text="{Binding Angulo, Converter={StaticResource Dbl}, UpdateSourceTrigger=LostFocus}"
+                             ToolTip="Ángulo (circular) o posición (lineal) del corte. Enter crea la muestra."/>
+                </DockPanel>
+                <Button Content="Crear muestra (Enter)" Command="{Binding CrearMuestraCommand}" Style="{StaticResource BtnPrimario}"
+                        ToolTip="Añade una muestra nueva con esta medición (Enter)."/>
+                <Button Content="Actualizar seleccionada" Command="{Binding ActualizarMuestraCommand}" Margin="0,4,0,0"
+                        ToolTip="Sobrescribe la muestra seleccionada en la tabla con esta medición."/>
+                <TextBlock Text="{Binding Estado}" TextWrapping="Wrap" Margin="0,6,0,0"
+                           Foreground="{DynamicResource PincelTextoSecundario}"/>
+
+                <Expander Header="Escala y microscopio" Margin="0,10,0,0" Foreground="{DynamicResource PincelTextoPrimario}">
+                    <StackPanel Margin="0,6,0,0">
+                        <DockPanel Margin="0,2">
+                            <TextBlock Text="mm/px" Width="48" Style="{StaticResource Etiqueta}"/>
+                            <TextBox Text="{Binding EscalaMmPorPixel, Converter={StaticResource Dbl}, UpdateSourceTrigger=LostFocus}"
+                                     ToolTip="Escala manual (milímetros por píxel)."/>
+                        </DockPanel>
+                        <Button Content="Calibrar con dos clics" Command="{Binding IniciarCalibracionCommand}" Margin="0,4,0,0"
+                                ToolTip="Haz clic en los dos extremos de una longitud conocida (Esc cancela)."/>
+                        <StackPanel Visibility="{Binding ModoCalibracion, Converter={StaticResource Visible}, FallbackValue=Collapsed}">
+                            <TextBlock Style="{StaticResource Etiqueta}" Margin="0,4,0,2"
+                                       Text="{Binding CalibPixeles, StringFormat=Distancia: {0:0.0} px}"/>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Cancelar" Command="{Binding CancelarCalibracionCommand}"
+                                        Margin="4,0,0,0" ToolTip="Cancelar (Esc)"/>
+                                <Button DockPanel.Dock="Right" Content="Aplicar" Command="{Binding CalibrarCommand}" Margin="4,0,0,0"
+                                        ToolTip="Calcula mm/px con la distancia marcada."/>
+                                <TextBlock DockPanel.Dock="Right" Text="mm" Style="{StaticResource Etiqueta}" Margin="4,0,0,0"/>
+                                <TextBox Text="{Binding CalibMm, Converter={StaticResource Dbl}, UpdateSourceTrigger=LostFocus}"
+                                         ToolTip="Longitud real conocida en mm."/>
+                            </DockPanel>
+                        </StackPanel>
+
+                        <DockPanel Margin="0,8,0,2">
+                            <TextBlock Text="Perfil" Width="48" Style="{StaticResource Etiqueta}"/>
+                            <TextBox Text="{Binding PerfilMicroscopio}" ToolTip="Nombre del microscopio."/>
+                        </DockPanel>
+                        <DockPanel Margin="0,2">
+                            <TextBlock Text="Obj." Width="48" Style="{StaticResource Etiqueta}"/>
+                            <TextBox Text="{Binding Objetivo}" ToolTip="Objetivo usado (p. ej. 10x)."/>
+                        </DockPanel>
+                        <Button Content="Guardar perfil" Command="{Binding GuardarPerfilCommand}" Margin="0,4,0,0"
+                                ToolTip="Guarda nombre, objetivo y mm/px en el catálogo."/>
+
+                        <TextBlock Text="Catálogo" Style="{StaticResource Titulo}"/>
+                        <ComboBox ItemsSource="{Binding CatalogoPerfiles}" SelectedItem="{Binding PerfilSeleccionado}"
+                                  ToolTip="Selecciona un perfil guardado para aplicarlo.">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock>
+                                        <Run Text="{Binding Nombre, Mode=OneWay}"/>
+                                        <Run Text="{Binding Objetivo, Mode=OneWay}"/>
+                                        <Run Text="{Binding EscalaMmPorPixel, Mode=OneWay, StringFormat='({0:0.####} mm/px)'}"/>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <WrapPanel Margin="0,4,0,0">
+                            <Button Content="↺ Recargar" Command="{Binding RefrescarCatalogoCommand}" ToolTip="Recargar el catálogo desde disco."/>
+                            <Button Content="Eliminar" Command="{Binding EliminarPerfilCommand}" Margin="4,0,0,0"
+                                    ToolTip="Eliminar el perfil seleccionado del catálogo."/>
+                        </WrapPanel>
+                    </StackPanel>
+                </Expander>
             </StackPanel>
-
-            <StackPanel Grid.Column="1">
-                <TextBlock Text="Medidas (preview)" FontWeight="Bold"/>
-                <TextBlock Text="{Binding MedidasPreview}" FontFamily="Consolas" FontSize="12"/>
-                <TextBlock Text="{Binding Estado}" Foreground="#0A5" TextWrapping="Wrap" Margin="0,4,0,0"/>
-            </StackPanel>
-        </Grid>
+        </ScrollViewer>
     </Grid>
 </UserControl>
