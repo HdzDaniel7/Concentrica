@@ -48,4 +48,7 @@ public sealed class PlantillaPerfil
     /// que corresponda con el sistema de coordenadas real del robot.
     /// </summary>
     public double AnguloEjesGrados { get; set; } = 0;
+
+    /// <summary>true si el eje Y del robot está a 90° antihorario de X (ver <see cref="EjesRobot"/>).</summary>
+    public bool EjeYAntihorario { get; set; }
 }

@@ -122,12 +122,13 @@ public sealed partial class Visor3DViewModel : ObservableObject
 
         ActualizarLeyenda(especificaciones);
         AgregarLuces();
-        AgregarPlanosReferencia(RadioRef, objetivo.ProfundidadObjetivo);
         AgregarAnilloReferencia(RadioRef);
         AgregarCurvaAjustada(ajuste);
         AgregarBarrasMuestras(muestras, objetivo, especificaciones);
         AgregarCentros(ajuste);
         AgregarFlechaAjuste(ajuste, recomen);
+        // Lo translúcido va al final: si se dibuja antes, tapa los cordones que quedan detrás.
+        AgregarPlanosReferencia(RadioRef, objetivo.ProfundidadObjetivo);
 
         // El estado se notifica con el modelo ya lleno; antes la leyenda nunca aparecía.
         MensajeEstado = "";
@@ -154,7 +155,7 @@ public sealed partial class Visor3DViewModel : ObservableObject
 
     private void ActualizarLeyenda(Especificaciones spec)
     {
-        double marg = Math.Max(spec.MargenRevision, 0.01);
+        double marg = spec.MargenRevision;
         HayLimitesProfundidad = spec.ProfundidadMinima.HasValue || spec.ProfundidadMaxima.HasValue;
         LeyendaPasa    = $"Dentro de los límites, a más de {marg:0.###} mm de ellos";
         LeyendaRevisar = $"A ±{marg:0.###} mm de un límite (revisar)";
@@ -225,13 +226,13 @@ public sealed partial class Visor3DViewModel : ObservableObject
         double rExt = radioRef * 1.45;
         double rInt = radioRef * 0.60; // hueco más amplio para que se vean los nuggets
 
-        // Plano de superficie (z=0): muy translúcido para no tapar los nuggets.
-        var matSup = Visor3DColores.DifusoAlfa(Visor3DColores.Superficie, Visor3DColores.OpacidadSuperficie);
-        Agregar(BuildDiscoAnular(rInt, rExt, PuntosAnillo, 0), matSup);
-
         // Plano de profundidad objetivo (z=-prof): guía sutil de hasta dónde llegar.
         var matObj = Visor3DColores.DifusoAlfa(Visor3DColores.AnilloRef, Visor3DColores.OpacidadObjetivo);
         Agregar(BuildDiscoAnular(rInt, rExt, PuntosAnillo, -profundidadObjetivo), matObj);
+
+        // Plano de superficie (z=0): muy translúcido para no tapar los nuggets.
+        var matSup = Visor3DColores.DifusoAlfa(Visor3DColores.Superficie, Visor3DColores.OpacidadSuperficie);
+        Agregar(BuildDiscoAnular(rInt, rExt, PuntosAnillo, 0), matSup);
     }
 
     // ── Anillo de referencia ─────────────────────────────────────────────────────
@@ -304,7 +305,7 @@ public sealed partial class Visor3DViewModel : ObservableObject
             return Visor3DColores.SinLimite;
 
         double prof  = m.Profundidad;
-        double marg  = Math.Max(spec.MargenRevision, 0.01);
+        double marg  = spec.MargenRevision;
 
         // NoPasa: fuera de cualquier límite por más de un margen
         if (minP is double min && prof < min - marg) return Visor3DColores.NoPasa;
@@ -323,7 +324,7 @@ public sealed partial class Visor3DViewModel : ObservableObject
             return Visor3DColores.CoronaNeutral;
 
         // Misma banda ±margen que el motor de normas.
-        double marg = Math.Max(spec.MargenRevision, 0.01);
+        double marg = spec.MargenRevision;
         if (m.ExcesoCordon > maxExc + marg) return Visor3DColores.NoPasa;
         if (m.ExcesoCordon > maxExc - marg) return Visor3DColores.Revisar;
         return Visor3DColores.Pasa;

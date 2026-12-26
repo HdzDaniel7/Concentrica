@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 using Soldadura.Core.Analisis;
+using Soldadura.Core.Modelo;
 
 namespace Soldadura.App.Controls.Diagramas;
 
@@ -15,6 +16,7 @@ public sealed class DiagramaPolar : DiagramaPlantaBase
     public static readonly DependencyProperty AjusteXProperty = Prop<double?, DiagramaPolar>(nameof(AjusteX), null);
     public static readonly DependencyProperty AjusteYProperty = Prop<double?, DiagramaPolar>(nameof(AjusteY), null);
     public static readonly DependencyProperty AnguloEjesProperty = Prop<double, DiagramaPolar>(nameof(AnguloEjes), 0d);
+    public static readonly DependencyProperty EjeYAntihorarioProperty = Prop<bool, DiagramaPolar>(nameof(EjeYAntihorario), false);
     public static readonly DependencyProperty NombreEjeXProperty = Prop<string, DiagramaPolar>(nameof(NombreEjeX), "X");
     public static readonly DependencyProperty NombreEjeYProperty = Prop<string, DiagramaPolar>(nameof(NombreEjeY), "Y");
     public static readonly DependencyProperty MostrarEjesProperty = Prop<bool, DiagramaPolar>(nameof(MostrarEjes), true);
@@ -28,6 +30,8 @@ public sealed class DiagramaPolar : DiagramaPlantaBase
     public double? AjusteY { get => (double?)GetValue(AjusteYProperty); set => SetValue(AjusteYProperty, value); }
     /// <summary>Grados en sentido horario desde la marca 0° hasta el eje X del robot.</summary>
     public double AnguloEjes { get => (double)GetValue(AnguloEjesProperty); set => SetValue(AnguloEjesProperty, value); }
+    /// <summary>true si el eje Y del robot está a 90° antihorario de X.</summary>
+    public bool EjeYAntihorario { get => (bool)GetValue(EjeYAntihorarioProperty); set => SetValue(EjeYAntihorarioProperty, value); }
     public string NombreEjeX { get => (string)GetValue(NombreEjeXProperty); set => SetValue(NombreEjeXProperty, value); }
     public string NombreEjeY { get => (string)GetValue(NombreEjeYProperty); set => SetValue(NombreEjeYProperty, value); }
     public bool MostrarEjes { get => (bool)GetValue(MostrarEjesProperty); set => SetValue(MostrarEjesProperty, value); }
@@ -82,9 +86,11 @@ public sealed class DiagramaPolar : DiagramaPlantaBase
         {
             if (hayAjuste)
             {
-                double a = (Valido(AnguloEjes) ? AnguloEjes : 0) * Math.PI / 180;
-                double rx = ax * Math.Cos(a) + ay * Math.Sin(a);
-                double ry = -ax * Math.Sin(a) + ay * Math.Cos(a);
+                var (rx, ry) = new EjesRobot
+                {
+                    AnguloGrados = Valido(AnguloEjes) ? AnguloEjes : 0,
+                    YAntihorario = EjeYAntihorario
+                }.AEjesRobot(ax, ay);
                 pie.Add(Texto($"Corrección: {NombreEjeX} {Mm(rx, "+0.000;-0.000;0.000")} · " +
                               $"{NombreEjeY} {Mm(ry, "+0.000;-0.000;0.000")} mm", PincelPrimario, negrita: true));
             }
@@ -175,7 +181,7 @@ public sealed class DiagramaPolar : DiagramaPlantaBase
         {
             var lapiz = Lapiz(PincelSecundario, 1);
             double ang = Valido(AnguloEjes) ? AnguloEjes : 0;
-            foreach (var (nombre, g) in new[] { (NombreEjeX, ang), (NombreEjeY, ang + 90) })
+            foreach (var (nombre, g) in new[] { (NombreEjeX, ang), (NombreEjeY, ang + (EjeYAntihorario ? -90 : 90)) })
             {
                 var fin = c + Dir(g) * radio * 0.6;
                 dc.DrawLine(lapiz, c, fin);
