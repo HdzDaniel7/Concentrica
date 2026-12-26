@@ -51,11 +51,40 @@
 
             <WrapPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
                 <Button Content="Abrir" Command="{Binding AbrirEstudioCommand}" Margin="0,0,8,0"/>
+                <Button Content="Renombrar…" Command="{Binding EmpezarRenombrarCommand}" Margin="0,0,8,0"
+                        ToolTip="Cambiar pieza, puesta o fecha del estudio seleccionado"/>
                 <Button Content="Abrir carpeta" Command="{Binding AbrirCarpetaCommand}" Margin="0,0,8,0" ToolTip="Ver en el Explorador"/>
                 <Button Content="Cambiar carpeta del historial" Command="{Binding ElegirRaizCommand}" Margin="0,0,8,0"/>
                 <Button Content="Actualizar" Command="{Binding RefrescarHistorialCommand}" Margin="0,0,8,0"/>
                 <Button Content="Ver un ejemplo" Style="{StaticResource BotonFantasma}" Command="{Binding CargarEjemploCommand}"/>
             </WrapPanel>
+
+            <Border DockPanel.Dock="Bottom" Style="{StaticResource Tarjeta}" Padding="12" Margin="0,8,0,0"
+                    Visibility="{Binding Renombrando, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource TituloTarjeta}" Text="{Binding RenombrarTitulo}"/>
+                    <WrapPanel>
+                        <StackPanel Margin="0,0,12,0" Width="220">
+                            <TextBlock Style="{StaticResource Etiqueta}" Text="Id de pieza" Margin="0,0,0,4"/>
+                            <TextBox Text="{Binding RenombrarId, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Id de pieza nuevo"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,12,0" Width="80">
+                            <TextBlock Style="{StaticResource Etiqueta}" Text="Puesta" Margin="0,0,0,4"/>
+                            <TextBox Text="{Binding RenombrarPuesta, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Puesta nueva"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,12,0" Width="140">
+                            <TextBlock Style="{StaticResource Etiqueta}" Text="Fecha" Margin="0,0,0,4"/>
+                            <DatePicker SelectedDate="{Binding RenombrarFecha}" AutomationProperties.Name="Fecha nueva"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                            <Button Style="{StaticResource BotonPrimario}" Content="Cambiar" Command="{Binding ConfirmarRenombrarCommand}"/>
+                            <Button Content="Cancelar" Command="{Binding CancelarRenombrarCommand}" Margin="8,0,0,0"/>
+                        </StackPanel>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding RenombrarError}" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource PincelError}"
+                               Visibility="{Binding RenombrarError, Converter={StaticResource VisibleSi}}"/>
+                </StackPanel>
+            </Border>
 
             <Border Style="{StaticResource Tarjeta}" Padding="0">
                 <DockPanel Grid.IsSharedSizeScope="True">

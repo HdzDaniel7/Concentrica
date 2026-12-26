@@ -1,0 +1,35 @@
+<UserControl x:Class="Soldadura.App.Paginas.Herramientas.Estimar"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel>
+        <TextBlock Style="{StaticResource TituloTarjeta}" Text="Estimar entre cortes" Margin="0"/>
+        <TextBlock Style="{StaticResource Ayuda}" Margin="0,4,0,0"
+                   Text="Calcula un valor aproximado donde no se cortó, a partir de los cortes medidos. Es estimado, no medido."/>
+        <TextBlock Text="{Binding Mensaje}" TextWrapping="Wrap" Margin="0,8,0,0"
+                   Visibility="{Binding Mensaje, Converter={StaticResource VisibleSi}}"/>
+
+        <StackPanel Visibility="{Binding Filas.Count, Converter={StaticResource VisibleSi}}">
+            <TextBlock Style="{StaticResource Etiqueta}" Text="{Binding EtiquetaEntrada}"/>
+            <TextBox Width="160" HorizontalAlignment="Left" Text="{Binding Entrada, UpdateSourceTrigger=PropertyChanged}"
+                     AutomationProperties.Name="{Binding EtiquetaEntrada}"/>
+            <TextBlock Margin="0,8,0,0" TextWrapping="Wrap"><Run Text="Posición central:"/> <Run Text="{Binding Posicion, Mode=OneWay}" FontWeight="SemiBold"/></TextBlock>
+            <TextBlock TextWrapping="Wrap"><Run Text="Penetración:"/> <Run Text="{Binding Profundidad, Mode=OneWay}" FontWeight="SemiBold"/></TextBlock>
+            <TextBlock Text="{Binding Aviso}" TextWrapping="Wrap" Foreground="{DynamicResource PincelAviso}"
+                       Visibility="{Binding Aviso, Converter={StaticResource VisibleSi}}"/>
+
+            <DockPanel Margin="0,12,0,4">
+                <Button DockPanel.Dock="Right" Content="Copiar lista" Command="{Binding CopiarListaCommand}"/>
+                <TextBlock Text="Lista de valores estimados (mm)" VerticalAlignment="Center"/>
+            </DockPanel>
+            <DataGrid ItemsSource="{Binding Filas}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                      CanUserSortColumns="False" HeadersVisibility="Column" MaxHeight="320" AutomationProperties.Name="Valores estimados">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Ángulo / posición" Binding="{Binding Donde}" Width="136"/>
+                    <DataGridTextColumn Header="Posición central" Binding="{Binding Posicion}" Width="*"/>
+                    <DataGridTextColumn Header="Penetración" Binding="{Binding Profundidad}" Width="*"/>
+                    <DataGridTextColumn Header="Nota" Binding="{Binding Nota}" Width="*"/>
+                </DataGrid.Columns>
+            </DataGrid>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

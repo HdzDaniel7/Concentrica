@@ -82,6 +82,95 @@ public sealed class EstudioRepositorio
         return maximo + 1;
     }
 
+    /// <summary>
+    /// Cambia Id de pieza, puesta o fecha de un estudio guardado: mueve su carpeta y actualiza
+    /// datos.json. Devuelve la nueva carpeta. Si algo falla, el original queda como estaba.
+    /// </summary>
+    public string Renombrar(string raiz, string carpeta, string nuevoId, int nuevaPuesta, DateTime nuevaFecha)
+    {
+        if (string.IsNullOrWhiteSpace(nuevoId))
+            throw new ArgumentException("Escribe el Id de la pieza.");
+        if (nuevaPuesta < 1)
+            throw new ArgumentException("El número de puesta debe ser 1 o mayor.");
+
+        string origen = Path.TrimEndingDirectorySeparator(Path.GetFullPath(carpeta));
+        string? piezaOrigen = Path.GetDirectoryName(origen);
+        // Solo se mueven carpetas <raíz>/<pieza>/<puesta>.
+        if (piezaOrigen is null || Path.GetDirectoryName(piezaOrigen) is not { } abuelo || !MismaRuta(abuelo, raiz))
+            throw new ArgumentException("El estudio no está dentro de la carpeta del historial.");
+
+        var estudio = Cargar(origen);
+        estudio.IdPieza = nuevoId.Trim();
+        estudio.NumeroPuesta = nuevaPuesta;
+        estudio.Fecha = nuevaFecha;
+        string destino = Path.GetFullPath(RutaEstudio(raiz, estudio));
+        string piezaDestino = Path.GetDirectoryName(destino)!;
+
+        if (Directory.Exists(piezaDestino)
+            && Directory.EnumerateDirectories(piezaDestino).Any(c => !MismaRuta(c, origen)
+                && PatronPuesta.Match(Path.GetFileName(c)) is { Success: true } m
+                && int.TryParse(m.Groups[1].Value, out int n) && n == nuevaPuesta))
+            throw new InvalidOperationException($"La pieza «{estudio.IdPieza}» ya tiene la puesta {nuevaPuesta}.");
+
+        // Misma carpeta (o solo cambian mayúsculas): basta con reescribir datos.json.
+        if (MismaRuta(origen, destino))
+        {
+            ActualizarDatos(origen, estudio);
+            return origen;
+        }
+        if (Directory.Exists(destino) || File.Exists(destino))
+            throw new InvalidOperationException("Ya existe una carpeta con esa pieza, puesta y fecha.");
+
+        bool piezaNueva = !Directory.Exists(piezaDestino);
+        Directory.CreateDirectory(piezaDestino);
+        try
+        {
+            Directory.Move(origen, destino);
+            try
+            {
+                RelativizarDentroDe(origen, estudio.Muestras);
+                ActualizarDatos(destino, estudio);
+            }
+            catch
+            {
+                Directory.Move(destino, origen);
+                throw;
+            }
+        }
+        catch
+        {
+            if (piezaNueva) BorrarSiVacia(piezaDestino);
+            throw;
+        }
+
+        BorrarSiVacia(piezaOrigen);
+        return destino;
+    }
+
+    /// <summary>Las rutas absolutas que apuntaban dentro de la carpeta movida pasan a relativas.</summary>
+    private static void RelativizarDentroDe(string carpeta, IList<Muestra> muestras)
+    {
+        string prefijo = carpeta + Path.DirectorySeparatorChar;
+        string? Relativa(string? ruta) =>
+            ruta is not null && ruta.StartsWith(prefijo, StringComparison.OrdinalIgnoreCase) ? ruta[prefijo.Length..] : ruta;
+
+        foreach (var m in muestras)
+        {
+            m.RutaImagen = Relativa(m.RutaImagen);
+            m.RutaOverlay = Relativa(m.RutaOverlay);
+        }
+    }
+
+    private static void BorrarSiVacia(string carpeta)
+    {
+        try
+        {
+            if (Directory.Exists(carpeta) && !Directory.EnumerateFileSystemEntries(carpeta).Any())
+                Directory.Delete(carpeta);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // queda una carpeta vacía
+    }
+
     private static readonly Regex PatronPuesta = new(@"^Puesta(\d+)_", RegexOptions.IgnoreCase);
 
     private static bool MismaRuta(string a, string b) => string.Equals(

@@ -1,0 +1,43 @@
+<UserControl x:Class="Soldadura.App.Paginas.Herramientas.Inclinacion"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel>
+        <TextBlock Style="{StaticResource TituloTarjeta}" Text="Corrección por inclinación" Margin="0"/>
+        <TextBlock Style="{StaticResource Ayuda}" Margin="0,4,0,0"
+                   Text="Si el corte quedó inclinado, las medidas salen más largas. Mide algo de tamaño conocido para saber cuánto."/>
+        <WrapPanel>
+            <StackPanel Width="200" Margin="0,0,12,0">
+                <TextBlock Style="{StaticResource Etiqueta}" Text="Tamaño real conocido (mm)"/>
+                <TextBox Text="{Binding TamanoReal, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Tamaño real conocido"/>
+            </StackPanel>
+            <StackPanel Width="200">
+                <TextBlock Style="{StaticResource Etiqueta}" Text="Tamaño medido en la imagen (mm)"/>
+                <TextBox Text="{Binding TamanoMedido, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Tamaño medido"/>
+            </StackPanel>
+        </WrapPanel>
+        <TextBlock Text="{Binding Resultado}" FontSize="16" FontWeight="SemiBold" Margin="0,12,0,0" TextWrapping="Wrap"
+                   Visibility="{Binding Resultado, Converter={StaticResource VisibleSi}}"/>
+        <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Margin="0,12,0,0" Foreground="{DynamicResource PincelError}"
+                   Visibility="{Binding Error, Converter={StaticResource VisibleSi}}"/>
+
+        <StackPanel Visibility="{Binding Filas.Count, Converter={StaticResource VisibleSi}}">
+            <Border Background="{DynamicResource PincelAvisoSuave}" Padding="12,8" CornerRadius="6" Margin="0,8">
+                <TextBlock TextWrapping="Wrap"
+                           Text="La corrección solo vale para las medidas que van en la dirección de la inclinación. No se guarda nada: tu estudio no cambia."/>
+            </Border>
+            <TextBlock Style="{StaticResource Ayuda}" Margin="0,0,0,4" Text="Cada celda: medido → corregido (mm)."/>
+            <DataGrid ItemsSource="{Binding Filas}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                      CanUserSortColumns="False" HeadersVisibility="Column" MaxHeight="320" AutomationProperties.Name="Medidas corregidas">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Corte" Binding="{Binding Corte}" Width="56"/>
+                    <DataGridTextColumn Header="Borde cercano" Binding="{Binding Cercano}" Width="*" MinWidth="104"/>
+                    <DataGridTextColumn Header="Borde lejano" Binding="{Binding Lejano}" Width="*" MinWidth="104"/>
+                    <DataGridTextColumn Header="Profundidad" Binding="{Binding Profundidad}" Width="*" MinWidth="104"/>
+                    <DataGridTextColumn Header="Ancho" Binding="{Binding Ancho}" Width="*" MinWidth="104"/>
+                    <DataGridTextColumn Header="Exceso" Binding="{Binding Exceso}" Width="*" MinWidth="104"/>
+                </DataGrid.Columns>
+            </DataGrid>
+            <Button Content="Copiar tabla" Command="{Binding CopiarTablaCommand}" HorizontalAlignment="Left" Margin="0,8,0,0"/>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

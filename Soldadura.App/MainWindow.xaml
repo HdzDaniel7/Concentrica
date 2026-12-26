@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:Soldadura.App.ViewModels"
+        xmlns:local="clr-namespace:Soldadura.App"
         Title="Concéntrica"
         Width="1360" Height="820" MinWidth="1024" MinHeight="640"
         FontFamily="{StaticResource Fuente}" FontSize="13"
@@ -84,7 +85,13 @@
         </Style>
     </Window.Resources>
 
+    <!-- Con texto grande, lo que no quepa se alcanza desplazando. -->
+    <local:DesplazadorVentana x:Name="desplazarTodo" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled"
+                              Focusable="False">
     <Grid x:Name="raiz" Background="{DynamicResource PincelFondoVentana}">
+        <Grid.LayoutTransform>
+            <ScaleTransform x:Name="escala"/>
+        </Grid.LayoutTransform>
         <Grid.RowDefinitions>
             <RowDefinition Height="56"/>
             <RowDefinition Height="Auto"/>
@@ -187,6 +194,14 @@
                                 <StackPanel Style="{StaticResource TextoRiel}"><TextBlock Text="{Binding TexToTema}"/></StackPanel>
                             </StackPanel>
                         </Button>
+                        <Button Style="{StaticResource BotonFantasma}" Command="{Binding CambiarTamanoTextoCommand}" Margin="8,0,8,4"
+                                HorizontalContentAlignment="Left" Padding="8,4" MinHeight="40"
+                                AutomationProperties.Name="{Binding TextoTamano}" ToolTip="{Binding TextoTamano}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icono}" Width="24" TextAlignment="Center" FontSize="16" Text="&#xE8D2;"/>
+                                <StackPanel Style="{StaticResource TextoRiel}"><TextBlock Text="{Binding TextoTamano}"/></StackPanel>
+                            </StackPanel>
+                        </Button>
                         <Button Style="{StaticResource BotonFantasma}" Click="OnAyuda" Margin="8,0" HorizontalContentAlignment="Left"
                                 Padding="8,4" MinHeight="40" AutomationProperties.Name="Ayuda" ToolTip="Ayuda (F1)">
                             <StackPanel Orientation="Horizontal">
@@ -281,6 +296,13 @@
                                     <StackPanel Style="{StaticResource TextoRiel}"><TextBlock Text="Tendencia"/></StackPanel>
                                 </StackPanel>
                             </RadioButton>
+                            <RadioButton Style="{StaticResource Nav}" AutomationProperties.Name="Herramientas" ToolTip="Herramientas de consulta"
+                                         IsChecked="{Binding PaginaActual, Converter={StaticResource Igual}, ConverterParameter={x:Static vm:Pagina.Herramientas}}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Icono}" Width="24" TextAlignment="Center" FontSize="16" Text="&#xE90F;"/>
+                                    <StackPanel Style="{StaticResource TextoRiel}"><TextBlock Text="Herramientas"/></StackPanel>
+                                </StackPanel>
+                            </RadioButton>
                         </StackPanel>
                     </ScrollViewer>
                 </DockPanel>
@@ -364,6 +386,14 @@
                             <TextBlock TextWrapping="Wrap">En la tabla: Enter baja, Tab avanza; Enter en la última fila agrega un corte.</TextBlock>
                             <TextBlock TextWrapping="Wrap">En la imagen: 1–8 elige marca, ← → cambia imagen, Ctrl+Z / Ctrl+Y deshacer y rehacer, Supr borra la marca.</TextBlock>
                             <Separator Margin="0,12"/>
+                            <TextBlock Style="{StaticResource TituloTarjeta}" Text="Herramientas y opciones"/>
+                            <TextBlock TextWrapping="Wrap"><Bold>Comparar puestas:</Bold> qué mejoró o empeoró frente a otro estudio guardado.</TextBlock>
+                            <TextBlock TextWrapping="Wrap"><Bold>Capacidad (Cp / Cpk):</Bold> si la penetración cabe con holgura dentro de sus límites.</TextBlock>
+                            <TextBlock TextWrapping="Wrap"><Bold>Corrección por inclinación:</Bold> cuánto alarga las medidas un corte inclinado (no cambia lo guardado).</TextBlock>
+                            <TextBlock TextWrapping="Wrap"><Bold>Estimar entre cortes:</Bold> valor aproximado donde no se cortó.</TextBlock>
+                            <TextBlock TextWrapping="Wrap"><Bold>Renombrar:</Bold> en Estudios (pieza, puesta, fecha) y en Preparar (plantillas).</TextBlock>
+                            <TextBlock TextWrapping="Wrap"><Bold>Texto:</Bold> el botón junto al tema agranda toda la pantalla.</TextBlock>
+                            <Separator Margin="0,12"/>
                             <TextBlock Style="{StaticResource TituloTarjeta}" Text="Glosario"/>
                             <TextBlock TextWrapping="Wrap"><Bold>Descentrado:</Bold> cuánto está corrido el centro del cordón. Se corrige moviendo el robot.</TextBlock>
                             <TextBlock TextWrapping="Wrap"><Bold>Runout:</Bold> diferencia entre la posición más alejada y la más cercana al girar la pieza.</TextBlock>
@@ -377,4 +407,5 @@
             </Border>
         </Grid>
     </Grid>
+    </local:DesplazadorVentana>
 </Window>

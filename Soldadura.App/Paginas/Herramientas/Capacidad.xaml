@@ -1,0 +1,41 @@
+<UserControl x:Class="Soldadura.App.Paginas.Herramientas.Capacidad"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel>
+        <TextBlock Style="{StaticResource TituloTarjeta}" Text="Capacidad de la penetración (Cp / Cpk)" Margin="0"/>
+        <TextBlock Style="{StaticResource Ayuda}" Margin="0,4,0,8"
+                   Text="Indica si la penetración cabe con holgura dentro de la profundidad mínima y máxima."/>
+        <StackPanel Orientation="Horizontal">
+            <RadioButton Style="{StaticResource Segmento}" Content="Estudio actual"
+                         IsChecked="{Binding TodasLasPuestas, Converter={StaticResource Negar}}"/>
+            <RadioButton Style="{StaticResource Segmento}" Content="Todas las puestas de la pieza" IsChecked="{Binding TodasLasPuestas}"/>
+        </StackPanel>
+        <TextBlock Text="{Binding Origen}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+        <TextBlock Style="{StaticResource Ayuda}" Margin="0,4,0,12" Text="{Binding Limites}"/>
+
+        <ItemsControl ItemsSource="{Binding Valores}" Focusable="False">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="200"/><ColumnDefinition Width="80"/><ColumnDefinition/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Etiqueta}" TextWrapping="Wrap"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Valor}" FontWeight="SemiBold"/>
+                        <TextBlock Grid.Column="2" Style="{StaticResource Ayuda}" Text="{Binding Explicacion}"/>
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <TextBlock Text="{Binding Clasificacion}" FontSize="20" FontWeight="SemiBold" Margin="0,8,0,4"
+                   Visibility="{Binding Clasificacion, Converter={StaticResource VisibleSi}}"/>
+        <TextBlock Text="{Binding Explicacion}" TextWrapping="Wrap"/>
+        <Border Background="{DynamicResource PincelAvisoSuave}" Padding="12,8" CornerRadius="6" Margin="0,8,0,0"
+                Visibility="{Binding Orientativo, Converter={StaticResource BoolToVis}}">
+            <TextBlock TextWrapping="Wrap" Text="Resultado orientativo: con menos de 30 mediciones el índice es poco fiable."/>
+        </Border>
+        <TextBlock Style="{StaticResource Ayuda}" Margin="0,12,0,0"
+                   Text="Guía: menor que 1 = no capaz · de 1 a 1.33 = justo · 1.33 o más = capaz."/>
+    </StackPanel>
+</UserControl>

@@ -38,9 +38,18 @@
                         <TextBlock Style="{StaticResource TituloTarjeta}" Text="Plantilla"/>
                         <DockPanel>
                             <Button DockPanel.Dock="Right" Content="Eliminar" Command="{Binding EliminarPerfilCommand}" Margin="8,0,0,0"/>
+                            <Button DockPanel.Dock="Right" Content="Renombrar" Command="{Binding EmpezarRenombrarPerfilCommand}" Margin="8,0,0,0"/>
                             <ComboBox ItemsSource="{Binding PerfilesDisponibles}" SelectedItem="{Binding PerfilSeleccionado}"
                                       AutomationProperties.Name="Plantilla" ToolTip="Al elegir una plantilla se aplica de inmediato"/>
                         </DockPanel>
+                        <StackPanel Visibility="{Binding RenombrandoPerfil, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Style="{StaticResource Etiqueta}" Text="Nombre nuevo de la plantilla elegida"/>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Cancelar" Command="{Binding CancelarRenombrarPerfilCommand}" Margin="8,0,0,0"/>
+                                <Button DockPanel.Dock="Right" Content="Cambiar" Command="{Binding ConfirmarRenombrarPerfilCommand}" Margin="8,0,0,0"/>
+                                <TextBox Text="{Binding NuevoNombrePerfil, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Nombre nuevo de la plantilla"/>
+                            </DockPanel>
+                        </StackPanel>
                         <TextBlock Style="{StaticResource Etiqueta}" Text="Guardar lo de abajo como plantilla"/>
                         <DockPanel>
                             <Button DockPanel.Dock="Right" Content="Guardar como" Command="{Binding GuardarPerfilCommand}" Margin="8,0,0,0"/>

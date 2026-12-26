@@ -12,6 +12,8 @@ namespace Soldadura.App.Controls.Diagramas;
 public sealed class DiagramaPolar : DiagramaPlantaBase
 {
     public static readonly DependencyProperty AjusteProperty = Prop<AjusteArmonico?, DiagramaPolar>(nameof(Ajuste), null);
+    public static readonly DependencyProperty AjusteComparacionProperty =
+        Prop<AjusteArmonico?, DiagramaPolar>(nameof(AjusteComparacion), null);
     public static readonly DependencyProperty ToleranciaProperty = Prop<double, DiagramaPolar>(nameof(Tolerancia), 0d);
     public static readonly DependencyProperty AjusteXProperty = Prop<double?, DiagramaPolar>(nameof(AjusteX), null);
     public static readonly DependencyProperty AjusteYProperty = Prop<double?, DiagramaPolar>(nameof(AjusteY), null);
@@ -22,6 +24,12 @@ public sealed class DiagramaPolar : DiagramaPlantaBase
     public static readonly DependencyProperty MostrarEjesProperty = Prop<bool, DiagramaPolar>(nameof(MostrarEjes), true);
 
     public AjusteArmonico? Ajuste { get => (AjusteArmonico?)GetValue(AjusteProperty); set => SetValue(AjusteProperty, value); }
+    /// <summary>Segunda curva (discontinua) a la misma escala, para comparar puestas; null = ninguna.</summary>
+    public AjusteArmonico? AjusteComparacion
+    {
+        get => (AjusteArmonico?)GetValue(AjusteComparacionProperty);
+        set => SetValue(AjusteComparacionProperty, value);
+    }
     /// <summary>Descentrado máximo permitido (mm); 0 = sin banda.</summary>
     public double Tolerancia { get => (double)GetValue(ToleranciaProperty); set => SetValue(ToleranciaProperty, value); }
     /// <summary>Corrección en el eje X analítico (mm).</summary>
@@ -78,6 +86,13 @@ public sealed class DiagramaPolar : DiagramaPlantaBase
         foreach (var p in conDatos) maxDev = Math.Max(maxDev, Math.Abs(p.Posicion - r0));
         if (hayCurva) maxDev = Math.Max(maxDev, ajuste!.AmplitudDescentrado);
         if (hayAjuste) maxDev = Math.Max(maxDev, Math.Sqrt(ax * ax + ay * ay));
+        var otra = AjusteComparacion;
+        if (otra is not null && !(Valido(otra.RadioMedio) && otra.Armonicos.All(a => Valido(a.A) && Valido(a.B))))
+            otra = null;
+        // La segunda curva entra en el factor: ambas se exageran igual y caben.
+        if (otra is not null)
+            for (int i = 0; i < 24; i++)
+                maxDev = Math.Max(maxDev, Math.Abs(otra.Evaluar(i * Math.PI / 12) - r0));
 
         double factor = r0 > 0 && maxDev > 0 ? FactorRedondo(0.22 * r0 / maxDev) : 1;
 
@@ -110,7 +125,7 @@ public sealed class DiagramaPolar : DiagramaPlantaBase
         var etiquetas = new Etiquetador(new Rect(0, 0, w, Math.Max(h - altoPie, 0)));
         if (radio >= 8)
             Dibujar(dc, etiquetas, centro, radio, puntos, hayCurva ? ajuste : null, r0, factor, tol,
-                    hayAjuste ? (ax, ay) : null, textos);
+                    hayAjuste ? (ax, ay) : null, textos, otra);
 
         double yPie = h - altoPie;
         foreach (var t in pie) { dc.DrawText(t, new Point(6, yPie)); yPie += t.Height; }
@@ -118,7 +133,7 @@ public sealed class DiagramaPolar : DiagramaPlantaBase
 
     private void Dibujar(DrawingContext dc, Etiquetador etiquetas, Point c, double radio,
         List<PuntoPolar> puntos, AjusteArmonico? ajuste, double r0, double factor, double tol,
-        (double X, double Y)? correccion, bool textos)
+        (double X, double Y)? correccion, bool textos, AjusteArmonico? otra)
     {
         // px por mm del radio real; las desviaciones se multiplican además por el factor.
         double escala = r0 > 0 ? radio / r0 : 0;
@@ -174,6 +189,16 @@ public sealed class DiagramaPolar : DiagramaPlantaBase
             real = c + Vec(ajuste.DescentradoX, ajuste.DescentradoY);
             dc.DrawLine(Lapiz(PincelCordon, 1, 2, 2), c, real);
             dc.DrawEllipse(PincelCordon, Lapiz(PincelTexto, 1), real, 4, 4);
+        }
+
+        if (otra is not null && escala > 0)
+        {
+            var curva = new Point[120];
+            for (int i = 0; i < curva.Length; i++)
+                curva[i] = c + Dir(i * 3.0) * RadioPx(otra.Evaluar(i * 3.0 * Math.PI / 180));
+            dc.DrawGeometry(null, Lapiz(PincelPrimario, 2, 4, 3), Poligono(true, curva));
+            var centroOtra = c + Vec(otra.DescentradoX, otra.DescentradoY);
+            dc.DrawEllipse(null, Lapiz(PincelPrimario, 1.5), centroOtra, 4, 4);
         }
 
         // Ejes del robot (flechas delgadas).
