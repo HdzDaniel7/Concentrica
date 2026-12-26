@@ -77,13 +77,8 @@ public partial class MainViewModel
         {
             string nueva = _repo.Renombrar(RaizHistorial, r.Carpeta, RenombrarId, puesta, RenombrarFecha);
             Renombrando = false;
-            if (abierto)
-            {
-                // El visor no debe seguir apuntando a un archivo que ya se movió.
-                if (Visor.RutaSeleccionada?.StartsWith(r.Carpeta + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) == true)
-                    Visor.RutaSeleccionada = null;
-                AplicarEstudio(_repo.Cargar(nueva), nueva);
-            }
+            if (abierto) AplicarEstudio(_repo.Cargar(nueva), nueva);
+            Visor.CarpetaMovida(r.Carpeta, nueva);
             _ = RefrescarHistorialAsync();
             Notificar("Estudio renombrado.", NivelMensaje.Ok);
         }

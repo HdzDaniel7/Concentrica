@@ -163,7 +163,7 @@ Cada modelo declara: medidas crudas que pide + fórmulas para anchoCordon / posi
 
 ## 17. Estado actual
 - Versión 2.0.0 (rediseño v2). Solución Soldadura.slnx: Soldadura.Core, Soldadura.App (WPF, MVVM Toolkit,
-  HelixToolkit.Wpf), Soldadura.Tests (116 pruebas), Soldadura.App.Tests (28). Build sin advertencias.
+  HelixToolkit.Wpf), Soldadura.Tests (138 pruebas), Soldadura.App.Tests (58). Build sin advertencias.
 - AvalonDock y Sqlite RETIRADOS. La interfaz es un flujo guiado, no paneles acoplables (sustituye lo dicho en 13).
 
 ### Núcleo (Soldadura.Core)
@@ -179,7 +179,7 @@ Cada modelo declara: medidas crudas que pide + fórmulas para anchoCordon / posi
 - Aprendizaje foco↔Z con 2 puestas = preliminar (R² null). Tendencia: no proyecta más de 1000 puestas.
 
 ### Interfaz (Soldadura.App)
-- `Paginas/`: Estudios, Preparar, Medir (Tabla | Imagen), Resultados (Planta | 3D), Tendencia. Se crean al visitarlas.
+- `Paginas/`: Estudios, Preparar, Medir (Tabla | Imagen), Resultados (Planta | 3D), Tendencia, Herramientas. Se crean al visitarlas.
 - `MainViewModel` en parciales por tema: Estudio, Muestras, Analisis, Perfiles, Historial, Exportar, Interfaz, Diagramas.
   Análisis automático (300 ms); nunca se muestran resultados obsoletos. `ResultadosViewModel` estructurado.
 - Cambios sin guardar con confirmación; borrador de recuperación en %LOCALAPPDATA%\Concentrica\borrador.json;
@@ -188,6 +188,10 @@ Cada modelo declara: medidas crudas que pide + fórmulas para anchoCordon / posi
   Convención: 0° arriba, ángulos en sentido horario, X analítico a 0°, Y analítico a 90°.
 - Visor: el lienzo trabaja en píxeles reales sea cual sea el DPI; miniaturas asíncronas; deshacer; arrastrar marcas;
   calibración con dos clics; aviso de escala sin confirmar.
+- Abrir imágenes: `BuscadorImagenes` (formatos, subcarpetas, carpeta gemela Desktop / OneDrive\Desktop). La escala Nikon
+  de los metadatos (`LectorMetadatos`) se ofrece, nunca se aplica sola.
+- Página Herramientas (comparar puestas, Cp/Cpk, inclinación, estimar entre cortes): solo informa; cálculo en
+  `Soldadura.Core/Herramientas`. Renombrado seguro de estudios y plantillas; tamaño de texto en tres pasos.
 - Colores solo por claves de `Temas/`; plantillas en `Estilos/Controles.xaml`.
 
 ### Distribución
@@ -203,9 +207,8 @@ Cada modelo declara: medidas crudas que pide + fórmulas para anchoCordon / posi
   Falta decidir si se agrega posición objetivo y si se corrige con el valor medio del trayecto.
 - NORMA PUBLICADA: ISO 13919-1:2019 sigue PROVISIONAL (Verificada=false) y no se ofrece en la interfaz.
 - El ejecutable no está firmado: Windows SmartScreen puede avisar.
-- POSIBLES HERRAMIENTAS (están en la especificación, no en el código; revisar con el usuario): comparar estudios,
-  fuente grande, renombrado seguro, metadatos de imagen, corrección por inclinación, Cp/Cpk, interpolación de huecos.
-  Irían como utilidades o información extra, sin alterar el flujo de trabajo principal.
+- MUESTRA CON ÁNGULO EN EL NOMBRE: los archivos reales se llaman p. ej. `..._EXT90.jpg` / `..._INT90.jpg`. Falta decidir
+  si se propone el ángulo (y la zona EXT/INT) a partir del nombre.
 - CI: ci.yml y release.yml corren la solución completa (núcleo e interfaz).
 
 ## 19. Comandos (comprobados salvo donde se indica)

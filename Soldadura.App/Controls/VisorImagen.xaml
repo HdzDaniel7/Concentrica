@@ -241,6 +241,23 @@
         </StackPanel>
         <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
             <StackPanel Margin="0,0,6,0">
+                <Border Margin="0,0,0,8" Padding="8" CornerRadius="4" Background="{DynamicResource PincelAvisoSuave}">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding SugerenciaEscala}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <StackPanel>
+                        <TextBlock Text="{Binding SugerenciaEscala}" TextWrapping="Wrap" FontSize="12"
+                                   Foreground="{DynamicResource PincelTextoPrimario}"/>
+                        <Button Content="Usar esta escala" Command="{Binding UsarEscalaDeImagenCommand}" Margin="0,6,0,0"
+                                ToolTip="La escribió el programa del microscopio. Compruébala con una longitud conocida si tienes dudas."/>
+                    </StackPanel>
+                </Border>
                 <TextBlock Text="Marcas (teclas 1–8)" Style="{StaticResource Titulo}" Margin="0,0,0,4"/>
                 <ItemsControl ItemsSource="{Binding Pasos}" Focusable="False">
                     <ItemsControl.ItemTemplate>

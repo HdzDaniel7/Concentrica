@@ -143,7 +143,36 @@ public partial class VisorImagenViewModel : ObservableObject
             }
             EscalaConfirmada = true;
             if (SetProperty(ref _escalaMmPorPixel, value)) Refrescar();
+            ActualizarSugerenciaEscala();
         }
+    }
+
+    // --- Escala escrita por el microscopio en la imagen: se ofrece, nunca se aplica sola ---
+    private EscalaDeImagen? _escalaDeImagen;
+
+    /// <summary>Aviso con la escala de la imagen cuando falta confirmar o difiere de la vigente; null si no hay nada que decir.</summary>
+    [ObservableProperty] private string? _sugerenciaEscala;
+
+    private void ActualizarSugerenciaEscala()
+    {
+        if (_escalaDeImagen is not { } e)
+        {
+            SugerenciaEscala = null;
+            return;
+        }
+        bool difiere = Math.Abs(e.MmPorPixel / EscalaMmPorPixel - 1) > 0.005;
+        string optica = e.Optica.Length > 0 ? $" ({e.Optica})" : "";
+        SugerenciaEscala = EscalaConfirmada && !difiere ? null
+            : $"La imagen trae su escala: {e.MmPorPixel:0.000000} mm/px{optica}."
+              + (difiere ? $" La vigente es distinta: {EscalaMmPorPixel:0.000000}." : "");
+    }
+
+    [RelayCommand]
+    private void UsarEscalaDeImagen()
+    {
+        if (_escalaDeImagen is not { } e) return;
+        EscalaMmPorPixel = e.MmPorPixel;
+        Estado = $"Escala de la imagen aplicada: {e.MmPorPixel:0.000000} mm/px.";
     }
 
     // --- Calibración con dos clics ---
@@ -295,6 +324,23 @@ public partial class VisorImagenViewModel : ObservableObject
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 
+    /// <summary>Un estudio se renombró: las imágenes abiertas que estaban dentro cambian de ruta y conservan sus marcas.</summary>
+    internal void CarpetaMovida(string anterior, string nueva)
+    {
+        string prefijo = Path.TrimEndingDirectorySeparator(anterior) + Path.DirectorySeparatorChar;
+        bool Dentro(string ruta) => ruta.StartsWith(prefijo, StringComparison.OrdinalIgnoreCase);
+        string Trasladar(string ruta) => Dentro(ruta) ? Path.Combine(nueva, ruta[prefijo.Length..]) : ruta;
+
+        foreach (string ruta in _sesiones.Keys.Where(Dentro).ToList())
+        {
+            _sesiones.Remove(ruta, out var sesion);
+            _sesiones[Trasladar(ruta)] = sesion!;
+        }
+        if (!Miniaturas.Any(Dentro)) return;
+        string? seleccionada = RutaSeleccionada is { } s ? Trasladar(s) : null;
+        Mostrar(Trasladar(CarpetaImagenes), Miniaturas.Select(Trasladar).ToList(), seleccionada, Estado);
+    }
+
     private void Mostrar(string carpeta, IReadOnlyList<string> imagenes, string? seleccionar, string mensaje)
     {
         CarpetaImagenes = carpeta;
@@ -361,15 +407,18 @@ public partial class VisorImagenViewModel : ObservableObject
         int turno = ++_cargaActual;
         ImagenActual = null; // sin imagen vieja: ningún clic puede caer en la equivocada
         ErrorImagen = null;
+        _escalaDeImagen = null;
+        ActualizarSugerenciaEscala();
         Cargando = ruta is not null;
         if (ruta is null) return;
 
         ResultadoCarga r;
+        EscalaDeImagen? escala;
         await _turnoCarga.WaitAsync();
         try
         {
             if (turno != _cargaActual) return;
-            r = await Task.Run(() => CargadorImagen.Cargar(ruta));
+            (r, escala) = await Task.Run(() => (CargadorImagen.Cargar(ruta), LectorMetadatos.LeerEscala(ruta)));
         }
         finally { _turnoCarga.Release(); }
         if (turno != _cargaActual) return; // el usuario ya pasó a otra imagen
@@ -377,6 +426,8 @@ public partial class VisorImagenViewModel : ObservableObject
         Cargando = false;
         ErrorImagen = r.Error;
         ImagenActual = r.Imagen;
+        _escalaDeImagen = escala;
+        ActualizarSugerenciaEscala();
         if (r.Error is not null) Estado = r.Error;
         Refrescar();
     }

@@ -78,6 +78,9 @@ Capturas con datos sintéticos.
   generación de _overlay_.
 - **Vista 3D** (Helix Toolkit): nuggets de soldadura coloreados por semáforo de penetración, cúpula
   de corona, anillo de referencia, centros ideal/real y vector de ajuste X/Y.
+- **Formatos de imagen**: PNG, JPG, TIFF, BMP, GIF y JPEG XR; WebP, HEIC y AVIF con las extensiones de Windows.
+  Si la imagen trae la escala del microscopio Nikon, la ofrece con un clic.
+- **Herramientas** opcionales: comparar puestas, Cp/Cpk, corrección por inclinación y estimación entre cortes.
 - **Historial en carpetas locales** elegidas por el usuario (JSON por estudio), con búsqueda/filtrado.
 - **Exportación** a PDF (reporte completo con vista 3D y overlays incrustados), CSV y JSON.
 - **Tema claro/oscuro** conmutable en caliente.

@@ -139,6 +139,77 @@ public sealed class CarpetaImagenesTests : IDisposable
     }
 
     [Fact]
+    public async Task AlRenombrarElEstudio_LasImagenesAbiertasSiguenYConservanMarcas()
+    {
+        string vieja = Carpeta("A", "Puesta1");
+        Imagen(vieja, "a.png");
+        Imagen(vieja, "b.png");
+        await Elegir(vieja);
+        _visor.RutaSeleccionada = Path.Combine(vieja, "b.png");
+        _visor.FijarPunto(2, 3);
+
+        string nueva = Path.Combine(Carpeta("B"), "Puesta2");
+        Directory.Move(vieja, nueva);
+        _visor.CarpetaMovida(vieja, nueva);
+
+        Assert.All(_visor.Miniaturas, r => Assert.True(File.Exists(r)));
+        Assert.Equal(Path.Combine(nueva, "b.png"), _visor.RutaSeleccionada);
+        Assert.NotNull(_visor.Marca(Herramienta.DatumA));
+    }
+
+    private string FotoNikon(string nombre, string descripcion, uint anchoExif = 8)
+    {
+        var m = new BitmapMetadata("jpg");
+        m.SetQuery("/app1/ifd/{ushort=270}", descripcion);
+        m.SetQuery("/app1/ifd/{ushort=37390}", 5847UL | (1UL << 32));
+        m.SetQuery("/app1/ifd/{ushort=37392}", (ushort)2);
+        m.SetQuery("/app1/ifd/exif/{ushort=40962}", anchoExif);
+        m.SetQuery("/app1/ifd/exif/{ushort=42036}", "Plan 1x");
+        var c = new JpegBitmapEncoder();
+        c.Frames.Add(BitmapFrame.Create(
+            BitmapSource.Create(8, 6, 96, 96, PixelFormats.Bgr24, null, new byte[8 * 3 * 6], 8 * 3), null, m, null));
+        string ruta = Path.Combine(Carpeta(), nombre);
+        using var f = File.Create(ruta);
+        c.Save(f);
+        return ruta;
+    }
+
+    [Fact]
+    public void EscalaNikon_SeLeeDeLosMetadatos_YSeDescartaSiNoEsFiable()
+    {
+        const string nikon = "Camera Name: Nikon DS-Fi3\r\n Microscope: SMZ Microscope\r\n  Zoom: 1.00x\r\n";
+        var e = LectorMetadatos.LeerEscala(FotoNikon("a.jpg", nikon));
+        Assert.NotNull(e);
+        Assert.Equal(25.4 / 5847, e.MmPorPixel, 9);
+        Assert.Equal("Plan 1x, zoom 1.00x", e.Optica);
+
+        Assert.Null(LectorMetadatos.LeerEscala(FotoNikon("b.jpg", nikon, anchoExif: 16))); // redimensionada
+        Assert.Null(LectorMetadatos.LeerEscala(FotoNikon("c.jpg", "Nikon D90")));           // cámara de fotos
+        Assert.Null(LectorMetadatos.LeerEscala(Imagen(Carpeta(), "d.png")));
+    }
+
+    [Fact]
+    public async Task EscalaDeLaImagen_SeOfrecePeroNoSeAplicaSola()
+    {
+        FotoNikon("a.jpg", "Nikon DS-Fi3 Microscope: SMZ");
+        double antes = _visor.EscalaMmPorPixel;
+        await Elegir(Carpeta());
+        for (int i = 0; i < 100 && _visor.SugerenciaEscala is null; i++) await Task.Delay(20);
+
+        Assert.NotNull(_visor.SugerenciaEscala);
+        Assert.Equal(antes, _visor.EscalaMmPorPixel);
+        Assert.False(_visor.EscalaConfirmada);
+
+        _visor.UsarEscalaDeImagenCommand.Execute(null);
+        Assert.Equal(25.4 / 5847, _visor.EscalaMmPorPixel, 9);
+        Assert.True(_visor.EscalaConfirmada);
+        Assert.Null(_visor.SugerenciaEscala);
+
+        _visor.EscalaMmPorPixel = 0.01; // una escala distinta vuelve a avisar
+        Assert.Contains("distinta", _visor.SugerenciaEscala);
+    }
+
+    [Fact]
     public async Task Cancelar_NoCambiaNada()
     {
         string a = Imagen(Carpeta(), "a.png");
