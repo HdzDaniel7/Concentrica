@@ -18,8 +18,8 @@ tiempo de ejecución (aunque sus salidas se puedan revisar en otros programas).
 - Distribución: publish self-contained, instalador único.
 - Arquitectura: núcleo de cálculo separado de UI y de 3D.
 - App AUTÓNOMA: todos los datos se capturan dentro del programa. SIN importación de Excel.
-- Persistencia: historial en CARPETAS LOCALES elegidas por el usuario; datos por estudio en JSON;
-  índice/búsqueda opcional en SQLite.
+- Persistencia: historial en CARPETAS LOCALES elegidas por el usuario; datos por estudio en JSON.
+  Sin base de datos.
 - Captura flexible: medición en pantalla OPCIONAL; el técnico puede solo anotar medidas hechas en el microscopio.
 - Primer caso completo: soldadura láser, ISO 13919-1:2019, nivel B. Otros procesos/normas = costuras a rellenar después.
 
@@ -128,12 +128,11 @@ Cada modelo declara: medidas crudas que pide + fórmulas para anchoCordon / posi
 
 ## 13. Arquitectura en capas
 - Núcleo (C# puro): modelo de datos, geometría, modelos de referencia, motor de análisis, motor de normas. Testeable.
-- Visualización 3D: Helix Toolkit; malla construida UNA vez, re-render solo al cambiar datos; panel propio grande y
-  acoplable; rojo = fuera de spec; línea guía de concentricidad + vector de ajuste recomendado.
+- Visualización 3D: Helix Toolkit; malla construida UNA vez, re-render solo al cambiar datos; pestaña propia
+  ampliable en Resultados; rojo = fuera de spec; línea guía de concentricidad + vector de ajuste recomendado.
 - Visor de imágenes: lienzo zoomable/paneable + tira de miniaturas + herramientas de medición sobre imagen (opcional).
-- UI: WPF (MVVM) con paneles acoplables y redimensionables (p. ej. AvalonDock); imagen y 3D grandes, cada uno
-  maximizable; formulario de muestra y resultados en panel lateral.
-- Persistencia: carpetas locales + JSON por estudio; índice/búsqueda opcional en SQLite. Exportación PDF/CSV/JSON.
+- UI: WPF (MVVM), flujo guiado por páginas: Estudios, Preparar, Medir, Resultados, Tendencia.
+- Persistencia: carpetas locales + JSON por estudio. Exportación PDF/CSV/JSON.
 
 ## 14. Nomenclatura (nombres de variables; en código C# = PascalCase)
 - distanciaBordeCercano (antes dist_1) · distanciaBordeLejano (antes dist_2) · profundidad (antes depths/depth)
@@ -158,7 +157,7 @@ Cada modelo declara: medidas crudas que pide + fórmulas para anchoCordon / posi
 3. Visor de imágenes + MedicionEnPantalla (opcional) + specs de microscopio.
 4. Motor de normas (cargar ISO 13919-1 verificada).
 5. 3D con marcado en rojo + guía de concentricidad.
-6. UI integrada (layout acoplable, resumen, comparación).
+6. UI integrada (flujo guiado, resumen, comparación).
 7. Reporte exportable (PDF) + export CSV/JSON.
 8. Histórico y tendencia de runout (predicción de cuándo tocará ajuste mecánico).
 
@@ -204,3 +203,36 @@ Cada modelo declara: medidas crudas que pide + fórmulas para anchoCordon / posi
   Falta decidir si se agrega posición objetivo y si se corrige con el valor medio del trayecto.
 - NORMA PUBLICADA: ISO 13919-1:2019 sigue PROVISIONAL (Verificada=false) y no se ofrece en la interfaz.
 - El ejecutable no está firmado: Windows SmartScreen puede avisar.
+- POSIBLES HERRAMIENTAS (están en la especificación, no en el código; revisar con el usuario): comparar estudios,
+  fuente grande, renombrado seguro, metadatos de imagen, corrección por inclinación, Cp/Cpk, interpolación de huecos.
+  Irían como utilidades o información extra, sin alterar el flujo de trabajo principal.
+- CI: ci.yml y release.yml corren la solución completa (núcleo e interfaz).
+
+## 19. Comandos (comprobados salvo donde se indica)
+- Compilar: `dotnet build Soldadura.slnx`
+- Probar: `dotnet test Soldadura.slnx`
+- Publicar: `./publish.ps1 -Zip` (exe y ZIP en publish/, ignorada por git)
+- Ejecutar desde el código: `dotnet run --project Soldadura.App/Soldadura.App.csproj` (según README, sin comprobar)
+- No hay linter. `dotnet format --verify-no-changes` falla hoy: no usarlo como criterio.
+
+## 20. Reglas
+- Usuarios: todos (metalografía, soldadura, ingeniería). Textos claros, sin suponer conocimientos de análisis.
+- Código, comentarios y UI en español. Los .bat y publish.ps1, solo ASCII.
+- Escribir JSON con `ArchivoSeguro`; rotar a ejes del robot solo con `EjesRobot.AEjesRobot`.
+- Diálogos nuevos por `IDialogos`. Colores de UI por clave de `Temas/`, en claro y oscuro (sin colores de empresa por ahora).
+- Colores fijos solo en 3D, overlay PNG y marcas sobre la imagen.
+
+## 21. No tocar sin avisar
+- Nombres de campo de datos.json: los estudios guardados deben seguir abriendo.
+- Signos y convención de ángulos del ajuste X/Y: mueven un robot real.
+- `iso-13919-1-2019.provisional.json`: no marcar Verificada=true sin la edición oficial.
+- `%LOCALAPPDATA%\Concentrica` y el historial del usuario: las pruebas usan carpetas temporales.
+
+## 22. Terminado significa
+- Build sin advertencias, todas las pruebas verdes y prueba nueva por cada error corregido.
+- Cambio visual: captura revisada en claro y oscuro, a 1360x820 y 1024x640.
+
+## 23. Decisiones
+- 2026-12-25: flujo guiado en vez de AvalonDock; orden de trabajo claro y tema coherente.
+- 2026-12-25: fuera SQLite; no se usaba y tenía una vulnerabilidad.
+- 2026-12-25: exe sin compresión interna; menos memoria a cambio de más disco.

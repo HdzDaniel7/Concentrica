@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - run: dotnet test Soldadura.Tests -c Release
+      - run: dotnet test Soldadura.slnx -c Release
       - name: Publicar
         shell: pwsh
         env:
