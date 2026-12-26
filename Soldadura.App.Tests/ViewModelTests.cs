@@ -6,6 +6,7 @@ using Soldadura.App.Converters;
 using Soldadura.App.ViewModels;
 using Soldadura.Core.Imagen;
 using Soldadura.Core.Modelo;
+using Soldadura.Core.Normas;
 using Soldadura.Core.Persistencia;
 
 namespace Soldadura.App.Tests;
@@ -57,6 +58,31 @@ public sealed class ViewModelTests : IDisposable
             Profundidad = 2.0
         }).ToList()
     };
+
+    [Theory]
+    [InlineData(false, Veredicto.Pasa)]
+    [InlineData(true, Veredicto.NoPasa)]
+    public void Ejemplos_DanElVeredictoAnunciadoYMuestranAjusteXY(bool noPasa, Veredicto esperado)
+    {
+        var vm = CrearVm();
+        (noPasa ? vm.CargarEjemploNoPasaCommand : vm.CargarEjemploCommand).Execute(null);
+
+        Assert.Equal(esperado, vm.Resultados.Veredicto);
+        Assert.True(vm.Resultados.AjusteX!.Aplica && vm.Resultados.AjusteY!.Aplica);
+        Assert.False(vm.HayCambios);
+    }
+
+    [Fact]
+    public void Medir_NoSeMarcaCompletoConUnCorteInvalido()
+    {
+        var vm = CrearVm();
+        vm.CargarEjemploCommand.Execute(null);
+        Assert.True(vm.MedirCompleto);
+
+        vm.Muestras[2].DistanciaBordeLejano = 0.5;
+
+        Assert.False(vm.MedirCompleto);
+    }
 
     [Fact]
     public void PuntosDiagrama_SemaforoPorCorteConMargenYListaNueva()

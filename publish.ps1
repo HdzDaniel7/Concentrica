@@ -28,11 +28,12 @@ if (-not $Version) {
 
 Write-Host "Publicando Concentrica $Version ($Runtime)..." -ForegroundColor Cyan
 
-# ReadyToRun: precompila para abrir mas rapido.
+# ReadyToRun precompila para abrir mas rapido. Sin compresion interna el .exe ocupa mas en disco,
+# pero abre antes y usa ~75 MB menos de memoria; el ZIP de descarga pesa lo mismo.
 dotnet publish $proyecto -c $Configuration -r $Runtime --self-contained true `
     -p:PublishSingleFile=true `
     -p:IncludeNativeLibrariesForSelfExtract=true `
-    -p:EnableCompressionInSingleFile=true `
+    -p:EnableCompressionInSingleFile=false `
     -p:PublishReadyToRun=true `
     -p:SatelliteResourceLanguages=es `
     -p:DebugType=none `

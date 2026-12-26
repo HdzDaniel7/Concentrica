@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <InternalsVisibleTo Include="Soldadura.App.Tests" />
@@ -26,8 +26,16 @@
     <AssemblyName>Concentrica</AssemblyName>
     <Product>Concéntrica</Product>
     <Description>Concéntrica — evalúa centrado/concentricidad y penetración de soldaduras láser contra una norma, recomienda el ajuste del robot (X/Y/Z) y marca lo fuera de especificación en 3D.</Description>
-    <Version>0.1.0</Version>
+    <Version>2.0.0</Version>
     <Company>Concéntrica</Company>
   </PropertyGroup>
+
+  <!-- El reporte usa Segoe UI (incluida en Windows): no se distribuye la fuente Lato de QuestPDF. -->
+  <Target Name="QuitarFuenteLato" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+                             Condition="$([System.String]::Copy('%(ResolvedFileToPublish.RelativePath)').Contains('LatoFont'))" />
+    </ItemGroup>
+  </Target>
 
 </Project>

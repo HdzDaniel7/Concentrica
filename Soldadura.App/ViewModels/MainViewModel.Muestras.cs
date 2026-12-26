@@ -206,15 +206,20 @@ public partial class MainViewModel
             Tipo = TipoSoldadura.Circular,
             ModeloReferencia = Soldadura.Core.Modelo.ModeloReferencia.DatumPlanoExterno,
             TieneMarcaCero = true,
-            Objetivo = new GeometriaObjetivo { ProfundidadObjetivo = 2.6, Espesor = 5.0 },
+            Objetivo = new GeometriaObjetivo { ProfundidadObjetivo = 3.0, Espesor = 5.0 },
             Especificaciones = new Especificaciones { Fuente = "Ejemplo", ProfundidadMinima = 2.6 },
-            Muestras =
-            [
-                noPasa ? M(1, 0, 1.90, 2.70, 3.05) : M(1, 0, 1.53, 2.39, 3.05),
-                M(2, 90, 1.29, 2.29, 3.00),
-                M(3, 180, 1.54, 2.34, 3.02),
-                M(4, 270, 1.42, 2.20, 2.94)
-            ]
+            // Predomina el descentrado, para que se vea el ajuste X/Y que recomienda la app.
+            Muestras = noPasa
+                ?
+                [
+                    M(1, 0, 1.79, 2.65, 3.05), M(2, 90, 1.50, 2.50, 3.00),
+                    M(3, 180, 1.18, 1.98, 3.02), M(4, 270, 1.41, 2.19, 2.45)
+                ]
+                :
+                [
+                    M(1, 0, 1.55, 2.41, 3.05), M(2, 90, 1.47, 2.47, 3.00),
+                    M(3, 180, 1.43, 2.23, 3.02), M(4, 270, 1.44, 2.22, 2.94)
+                ]
         }, null);
         if (PaginaActual == Pagina.Estudios) PaginaActual = Pagina.Resultados;
         Notificar($"Ejemplo cargado (debería dar {(noPasa ? "NO PASA" : "PASA")}).", NivelMensaje.Info);

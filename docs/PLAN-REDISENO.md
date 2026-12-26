@@ -14,9 +14,9 @@ y cita archivo:línea; Opus comprueba las citas contra el código antes de acept
 | Fase | Contenido | Estado |
 |---|---|---|
 | 0 | Auditoría, línea base (83 pruebas), plan | hecho |
-| 1 | Núcleo: motor, normas, persistencia, reporte | en curso |
-| 2 | Visor de imagen: DPI, memoria, guía de marcas, deshacer | en curso |
-| 3 | Diagramas: sección transversal y planta polar en vivo | en curso |
-| 4 | Interfaz: navegación, páginas, estilos, atajos, avisos | pendiente |
-| 5 | Distribución: lanzador, publicación, release automático | pendiente |
-| 6 | Verificación en la app real, README, CLAUDE.md 17-18 | pendiente |
+| 1 | Núcleo: motor, normas, persistencia, reporte | hecho |
+| 2 | Visor de imagen: DPI, memoria, guía de marcas, deshacer | hecho |
+| 3 | Diagramas: sección transversal y planta polar en vivo | hecho |
+| 4 | Interfaz: navegación, páginas, estilos, atajos, avisos | hecho |
+| 5 | Distribución: lanzador, publicación, release automático | hecho |
+| 6 | Verificación en la app real, README, CLAUDE.md 17-18 | hecho |

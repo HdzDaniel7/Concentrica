@@ -128,7 +128,7 @@ public partial class MainViewModel
         ResumenPreparar = string.IsNullOrWhiteSpace(IdPieza) ? "" : $"{IdPieza} · Puesta {NumeroPuesta}";
 
         int conDatos = Muestras.Count(m => !m.EstaVacia);
-        MedirCompleto = conDatos >= (Circular ? 3 : 2);
+        MedirCompleto = conDatos >= (Circular ? 3 : 2) && !Muestras.Any(m => m.Bloqueante);
         int incompletos = Muestras.Count(m => m.EstaVacia || m.Bloqueante);
         ResumenMedir = Muestras.Count == 0 ? ""
             : $"{Muestras.Count} {(Muestras.Count == 1 ? "corte" : "cortes")}"

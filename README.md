@@ -14,19 +14,18 @@ Toda la captura y la visualización ocurren dentro del programa: **no depende de
 
 ## Inicio rápido (para usar la app, sin programar)
 
-¿No programas ni usas VS Code? Tienes dos caminos:
+**Opción A: descargar.** En [Releases](https://github.com/HdzDaniel7/Concentrica/releases), si hay una
+versión publicada:
 
-- **A) Descargar el ejecutable (lo más fácil).** Si hay una versión publicada, ve a la pestaña
-  **[Releases](https://github.com/HdzDaniel7/Concentrica/releases)** del proyecto, descarga
-  **`Concentrica.exe`** y ábrelo con doble clic. Es autónomo: **no requiere instalar nada**.
+1. Baja el ZIP `Concentrica-<versión>-win-x64.zip` y descomprímelo.
+2. Doble clic en **`Instalar.bat`**. No pide permisos de administrador y crea accesos en el escritorio
+   y en el menú Inicio. Si prefieres no instalar, abre `Concentrica.exe` directamente.
 
-- **B) Crear el ejecutable tú mismo** (si descargaste el código en ZIP). Necesitas el
-  [SDK de .NET 10](https://dotnet.microsoft.com/download/dotnet/10.0) instalado una sola vez; luego:
-  1. Doble clic en **`Crear-ejecutable.bat`** → genera `Concentrica.exe` en la carpeta principal.
-  2. Doble clic en **`Ejecutar-Concentrica.bat`** (o en `Concentrica.exe`) para abrir la app.
+**Opción B: desde el código descargado.** Instala una vez el
+[SDK de .NET 10](https://dotnet.microsoft.com/download/dotnet/10.0) y haz doble clic en
+**`Ejecutar-Concentrica.bat`**. La primera vez prepara el programa; después abre directamente.
 
-  > `Ejecutar-Concentrica.bat` es inteligente: si encuentra el `.exe` lo abre; si no, intenta
-  > iniciar la app desde el código; y si falta todo, te dice qué hacer.
+La app abre con una bienvenida: elige dónde guardar o pulsa **Ver un ejemplo**. Con **F1** tienes la ayuda.
 
 ---
 
@@ -49,17 +48,13 @@ Toda la captura y la visualización ocurren dentro del programa: **no depende de
 
 ## Vista previa
 
-Reporte PDF generado por la app a partir de un estudio de ejemplo (8 cortes de una soldadura
-circular). La izquierda muestra el veredicto, las especificaciones y la **recomendación X/Y/Z**;
-la derecha, el **detalle por criterio** (con el semáforo PASA/REVISAR/NO PASA) y la tabla de muestras.
+| Preparar | Medir |
+|---|---|
+| ![Preparar](docs/img/app-preparar.png) | ![Medir en tabla](docs/img/app-medir.png) |
+| **Medir sobre la imagen** | **Resultados** |
+| ![Medir sobre imagen](docs/img/app-imagen.png) | ![Resultados](docs/img/app-resultados.png) |
 
-<p align="center">
-  <img src="docs/img/reporte-pagina-1.png" width="420" alt="Reporte, página 1: veredicto, especificaciones y recomendación de ajuste X/Y/Z"/>
-  <img src="docs/img/reporte-pagina-2.png" width="420" alt="Reporte, página 2: detalle por criterio y tabla de muestras"/>
-</p>
-
-> Imágenes generadas con datos sintéticos; el reporte real incluye además la vista 3D y los
-> overlays de medición cuando están disponibles.
+Capturas con datos sintéticos.
 
 ---
 
@@ -95,8 +90,7 @@ la derecha, el **detalle por criterio** (con el semáforo PASA/REVISAR/NO PASA) 
 ## Stack técnico
 
 - **C# / .NET 10** (LTS) — Windows.
-- **WPF (MVVM)** con [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet) y paneles
-  acoplables [Dirkster.AvalonDock](https://github.com/Dirkster99/AvalonDock).
+- **WPF (MVVM)** con [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet).
 - **[HelixToolkit.Wpf](https://github.com/helix-toolkit/helix-toolkit)** para el 3D.
 - **[Math.NET Numerics](https://numerics.mathdotnet.com/)** para el ajuste armónico.
 - **[QuestPDF](https://www.questpdf.com/)** (Community) para el reporte PDF.
@@ -114,11 +108,15 @@ soldadura-analyzer/
 │  └─ Persistencia/     Repositorios JSON, export CSV/PDF
 ├─ Soldadura.App/       Aplicación WPF (MVVM)
 │  ├─ ViewModels/       MainViewModel y sub-VMs
-│  ├─ Controls/         Visor de imagen, vista 3D, ventanas auxiliares
+│  ├─ Paginas/          Estudios, Preparar, Medir, Resultados, Tendencia
+│  ├─ Controls/         Visor de imagen, vista 3D, diagramas
+│  ├─ Estilos/          Plantillas de botones, campos, tablas...
 │  ├─ Visor3D/          Construcción de la escena 3D
 │  ├─ Converters/       IValueConverter / ValidationRule
 │  └─ Temas/            Diccionarios de color claro/oscuro
-├─ Soldadura.Tests/     Pruebas unitarias (xUnit)
+├─ Soldadura.Tests/     Pruebas del núcleo (xUnit)
+├─ Soldadura.App.Tests/ Pruebas de la lógica de interfaz
+├─ distribucion/        Instalador por usuario que va en el ZIP
 ├─ publish.ps1          Script de publicación del ejecutable
 └─ Soldadura.slnx       Solución
 ```
@@ -141,33 +139,26 @@ dotnet run --project Soldadura.App/Soldadura.App.csproj
 
 ## Generar el ejecutable
 
-El script `publish.ps1` genera un **.exe self-contained de archivo único** en `publish/`
-(carpeta ignorada por git, así que el binario no se versiona):
-
 ```powershell
-./publish.ps1
-# Resultado: publish/Concentrica.exe  (≈ 69 MB, no requiere instalar .NET)
+./publish.ps1        # publish/Concentrica.exe (unos 165 MB, incluye .NET)
+./publish.ps1 -Zip   # además, el ZIP para compartir (unos 70 MB)
 ```
 
-Opciones:
-
-```powershell
-./publish.ps1 -Runtime win-x64 -Output dist -Configuration Release
-```
-
-Para distribuir basta con copiar `Concentrica.exe`.
+`Crear-ejecutable.bat` hace lo segundo con doble clic. Para publicar una versión en GitHub, sube una
+etiqueta (`git tag v2.0.0`, `git push origin v2.0.0`): el flujo `release.yml` prueba, compila y adjunta el ZIP.
 
 ## Flujo de uso
 
-1. **Elige la carpeta raíz del historial** (panel «Historial»). Se recuerda entre sesiones.
-2. **Define o carga un perfil**: tipo de soldadura, modelo de referencia, geometría objetivo,
-   especificaciones de aceptación y ejes del robot. Los perfiles se guardan como plantillas reutilizables.
-3. **Captura las muestras**: a mano (anotación directa) o midiendo sobre la imagen del microscopio.
-4. **Analiza**: obtienes el veredicto, la recomendación X/Y/Z, la estadística y la vista 3D.
-5. (Opcional) **Registra el ajuste aplicado** al robot por puesta; tras varias puestas, usa
-   **«Aprender CoefFocoZ del historial»** para que la recomendación en Z dé una magnitud, no solo dirección.
-6. **Guarda el estudio** y **exporta** el reporte (PDF/CSV/JSON).
-7. Revisa la **tendencia de runout** entre puestas de la misma pieza.
+1. **Estudios**: elige la carpeta del historial (se recuerda), abre un estudio o crea uno.
+2. **Preparar**: pieza, puesta, geometría y criterios. El dibujo resalta qué significa cada campo.
+   Puedes guardar todo como plantilla.
+3. **Medir**: escribe los cortes en la tabla, pégalos, o márcalos sobre la imagen del microscopio.
+4. **Resultados**: veredicto, ajuste X/Y/Z, criterios, planta y 3D. Se recalcula solo al editar.
+5. **Guardar** y **Exportar** a PDF, CSV o JSON.
+6. **Tendencia**: runout entre puestas de la misma pieza. Si anotas el ajuste Z aplicado en cada puesta,
+   la app aprende el coeficiente foco↔Z.
+
+Atajos: Ctrl+N nuevo, Ctrl+S guardar, Ctrl+P PDF, Ctrl+1/2/3 pasos, F5 analizar, F1 ayuda.
 
 ## Esquema de datos en disco
 
@@ -188,7 +179,7 @@ Los perfiles reutilizables se guardan en `<Raíz>/perfiles-soldadura/<slug>.json
 ## Pruebas
 
 ```powershell
-dotnet test Soldadura.Tests/Soldadura.Tests.csproj
+dotnet test Soldadura.slnx
 ```
 
 El núcleo está cubierto por pruebas unitarias (ajuste armónico, estadística, motor de análisis y de

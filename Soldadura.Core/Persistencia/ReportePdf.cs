@@ -47,7 +47,7 @@ public static class ReportePdf
             {
                 page.Size(PageSizes.A4);
                 page.Margin(1.6f, Unit.Centimetre);
-                page.DefaultTextStyle(t => t.FontSize(9.5f).FontColor(Colors.Grey.Darken4));
+                page.DefaultTextStyle(t => t.FontFamily("Segoe UI", "Segoe UI Symbol").FontSize(9.5f).FontColor(Colors.Grey.Darken4));
 
                 page.Header().Element(c => Encabezado(c, estudio));
                 page.Content().PaddingVertical(8).Column(col =>
@@ -81,11 +81,11 @@ public static class ReportePdf
             row.RelativeItem().Column(col =>
             {
                 col.Item().Text("Reporte de análisis de concentricidad de soldadura")
-                    .FontSize(15).Bold().FontColor(Tinta);
+                    .FontSize(14).Bold().FontColor(Tinta);
                 col.Item().Text($"Pieza {e.IdPieza}  ·  Puesta {e.NumeroPuesta}  ·  {e.Fecha:dd/MM/yyyy}")
                     .FontSize(10).FontColor(Colors.Grey.Darken1);
             });
-            row.ConstantItem(150).AlignRight().Text(t =>
+            row.ConstantItem(90).AlignRight().Text(t =>
             {
                 t.Span("Generado\n").FontColor(Colors.Grey.Darken1).FontSize(8);
                 t.Span(DateTime.Now.ToString("dd/MM/yyyy HH:mm")).FontSize(9).Bold();
@@ -142,7 +142,7 @@ public static class ReportePdf
 
     private static void Identificacion(ColumnDescriptor col, Estudio e, ResultadoAnalisis a, bool esCircular)
     {
-        Seccion(col, "1. Identificación del estudio", c =>
+        Seccion(col, "Identificación del estudio", c =>
         {
             c.Item().Table(t =>
             {
@@ -152,7 +152,7 @@ public static class ReportePdf
                 FilaInfo(t, "Fecha", e.Fecha.ToString("dd/MM/yyyy"));
                 FilaInfo(t, "Zona de pieza", string.IsNullOrWhiteSpace(e.ZonaPieza) ? "—" : e.ZonaPieza!);
                 FilaInfo(t, "Tipo de soldadura", esCircular ? "Circular" : "Lineal");
-                FilaInfo(t, "Calidad global de medición", a.CalidadGlobal.ToString());
+                FilaInfo(t, "Calidad global de medición", NombreCalidad(a.CalidadGlobal));
                 if (e.Objetivo is { } g)
                 {
                     FilaInfo(t, "Profundidad objetivo", $"{N(g.ProfundidadObjetivo)} mm");
@@ -166,7 +166,7 @@ public static class ReportePdf
 
     private static void EspecificacionesSeccion(ColumnDescriptor col, Especificaciones? s)
     {
-        Seccion(col, "2. Especificaciones de aceptación (criterio interno)", c =>
+        Seccion(col, "Especificaciones de aceptación (criterio interno)", c =>
         {
             if (s is null)
             {
@@ -203,7 +203,7 @@ public static class ReportePdf
         var ajuste = AjusteRecomendado.Evaluar(a, e.ModeloReferencia, esCircular, e.TieneMarcaCero ?? true, ejes);
         static string Lateral(EjeRecomendado eje) => eje.Valor is double v ? $"{S(v)} mm" : "No aplica";
 
-        Seccion(col, "3. Recomendación de ajuste del robot", c =>
+        Seccion(col, "Recomendación de ajuste del robot", c =>
         {
             c.Item().Table(t =>
             {
@@ -242,7 +242,7 @@ public static class ReportePdf
 
     private static void Resultados(ColumnDescriptor col, ResultadoAnalisis a)
     {
-        Seccion(col, "4. Resultados del análisis", c =>
+        Seccion(col, "Resultados del análisis", c =>
         {
             if (a.Radial is { } rad)
             {
@@ -251,7 +251,8 @@ public static class ReportePdf
                 {
                     t.ColumnsDefinition(d => { d.RelativeColumn(); d.RelativeColumn(); });
                     FilaInfo(t, "Descentrado (1er armónico)", $"{N(rad.Ajuste.AmplitudDescentrado)} mm");
-                    FilaInfo(t, "Ovalidad (2º armónico)", $"{N(rad.Ajuste.Ovalidad)} mm");
+                    FilaInfo(t, "Ovalidad (2º armónico)", a.ArmonicoMaximoResoluble < 2
+                        ? "no resoluble con estos cortes" : $"{N(rad.Ajuste.Ovalidad)} mm");
                     FilaInfo(t, "Runout / TIR", $"{N(rad.Runout)} mm");
                     FilaInfo(t, "Fracción corregible", rad.FraccionCorregible.ToString("P0", Inv));
                 });
@@ -276,7 +277,7 @@ public static class ReportePdf
 
     private static void DetallePorCriterio(ColumnDescriptor col, ResultadoNormas v)
     {
-        Seccion(col, "5. Detalle por criterio", c =>
+        Seccion(col, "Detalle por criterio", c =>
         {
             if (v.Reglas.Count == 0)
                 c.Item().Text("No se evaluó ningún criterio: el veredicto requiere revisión.").Bold();
@@ -320,7 +321,7 @@ public static class ReportePdf
     private static void MasCritico(ColumnDescriptor col, ResultadoNormas v)
     {
         if (v.MuestraMasCritica is null && v.ReglaMasCritica is null) return;
-        Seccion(col, "6. Punto más comprometido", c =>
+        Seccion(col, "Punto más comprometido", c =>
         {
             if (v.MuestraMasCritica is { } mc)
                 c.Item().Text(t =>
@@ -344,7 +345,7 @@ public static class ReportePdf
     private static void TablaMuestras(ColumnDescriptor col, Estudio e)
     {
         if (e.Muestras.Count == 0) return;
-        Seccion(col, "7. Muestras medidas", c =>
+        Seccion(col, "Muestras medidas", c =>
         {
             c.Item().Table(t =>
             {
@@ -382,7 +383,7 @@ public static class ReportePdf
                     t.Cell().Element(Celda).Text(N(m.PosicionCentral));
                     t.Cell().Element(Celda).Text(N(m.Profundidad));
                     t.Cell().Element(Celda).Text(N(m.ExcesoCordon));
-                    t.Cell().Element(Celda).Text(m.CalidadMedicion.ToString());
+                    t.Cell().Element(Celda).Text(NombreCalidad(m.CalidadMedicion));
                 }
             });
         });
@@ -390,13 +391,13 @@ public static class ReportePdf
 
     private static void Vista3D(ColumnDescriptor col, byte[] render3d)
     {
-        Seccion(col, "8. Vista 3D de concentricidad", c =>
+        Seccion(col, "Vista 3D de concentricidad", c =>
         {
             if (CargarImagen(() => render3d) is { } imagen)
-                c.Item().AlignCenter().MaxWidth(480).Image(imagen);
+                c.Item().AlignCenter().MaxWidth(440).Image(imagen);
             else
                 c.Item().Text("No se pudo leer la captura de la vista 3D: se omite.").Italic();
-        });
+        }, entera: true);
     }
 
     private static void ImagenesMedicion(ColumnDescriptor col, Estudio estudio, string carpeta)
@@ -409,7 +410,7 @@ public static class ReportePdf
 
         if (conOverlay.Count == 0) return;
 
-        Seccion(col, "9. Imágenes de medición", c =>
+        Seccion(col, "Imágenes de medición", c =>
         {
             // 2 overlays por fila
             for (int i = 0; i < conOverlay.Count; i += 2)
@@ -455,7 +456,7 @@ public static class ReportePdf
     private static void Avisos(ColumnDescriptor col, IReadOnlyList<string> avisos)
     {
         if (avisos.Count == 0) return;
-        Seccion(col, "10. Avisos", c =>
+        Seccion(col, "Avisos", c =>
         {
             foreach (var a in avisos)
                 c.Item().Row(row =>
@@ -468,12 +469,21 @@ public static class ReportePdf
 
     // ── Helpers de estilo ──────────────────────────────────────────────────────────
 
-    private static void Seccion(ColumnDescriptor col, string titulo, Action<ColumnDescriptor> cuerpo)
+    private static void Seccion(ColumnDescriptor col, string titulo, Action<ColumnDescriptor> cuerpo,
+        bool entera = false)
     {
-        col.Item().PaddingTop(12).Text(titulo).FontSize(12).Bold().FontColor(Tinta);
-        col.Item().PaddingBottom(4).LineHorizontal(0.8f).LineColor(GrisBorde);
-        col.Item().Column(cuerpo);
+        // El título nunca queda solo al pie de la página; «entera» no parte la sección.
+        var bloque = entera ? col.Item().ShowEntire() : col.Item().EnsureSpace(80);
+        bloque.Column(c =>
+        {
+            c.Item().PaddingTop(12).Text(titulo).FontSize(12).Bold().FontColor(Tinta);
+            c.Item().PaddingBottom(4).LineHorizontal(0.8f).LineColor(GrisBorde);
+            c.Item().Column(cuerpo);
+        });
     }
+
+    private static string NombreCalidad(CalidadMedicion c) =>
+        c == CalidadMedicion.Metrologica ? "Metrológica" : "Indicativa";
 
     private static void FilaInfo(TableDescriptor t, string etiqueta, string valor)
     {
