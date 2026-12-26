@@ -27,6 +27,9 @@ internal sealed class ConfiguracionApp
     /// <summary>Color elegido para los marcadores de medición (nombre del enum ColorMarca).</summary>
     public string ColorMarcaMedicion { get; set; } = "Amarillo";
 
+    /// <summary>Guía de puntos sobre la imagen al medir.</summary>
+    public bool GuiaMarcas { get; set; } = true;
+
     public GeometriaVentana? Ventana { get; set; }
 
     /// <summary>Archivo del que se cargó y donde se guarda.</summary>

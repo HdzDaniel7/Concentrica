@@ -384,7 +384,7 @@
                             <TextBlock TextWrapping="Wrap">Ctrl+N estudio nuevo · Ctrl+O estudios · Ctrl+S guardar · Ctrl+P reporte PDF</TextBlock>
                             <TextBlock TextWrapping="Wrap">Ctrl+1, 2, 3 ir a un paso · Ctrl+Enter paso siguiente · F5 recalcular · F1 ayuda · Esc cerrar</TextBlock>
                             <TextBlock TextWrapping="Wrap">En la tabla: Enter baja, Tab avanza; Enter en la última fila agrega un corte.</TextBlock>
-                            <TextBlock TextWrapping="Wrap">En la imagen: 1–8 elige marca, ← → cambia imagen, Ctrl+Z / Ctrl+Y deshacer y rehacer, Supr borra la marca.</TextBlock>
+                            <TextBlock TextWrapping="Wrap">En la imagen: 1–8 elige marca, ← → cambia imagen, Ctrl+Z / Ctrl+Y deshacer y rehacer, Supr borra la marca. «Guía de puntos» enseña dónde va cada una.</TextBlock>
                             <Separator Margin="0,12"/>
                             <TextBlock Style="{StaticResource TituloTarjeta}" Text="Herramientas y opciones"/>
                             <TextBlock TextWrapping="Wrap"><Bold>Comparar puestas:</Bold> qué mejoró o empeoró frente a otro estudio guardado.</TextBlock>

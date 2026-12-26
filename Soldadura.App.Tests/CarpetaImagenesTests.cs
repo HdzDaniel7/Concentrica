@@ -210,6 +210,19 @@ public sealed class CarpetaImagenesTests : IDisposable
     }
 
     [Fact]
+    public void Guia_SigueLaMarcaQueToca_YRecuerdaSiSeOculto()
+    {
+        Assert.True(_visor.GuiaVisible);
+        var avisos = new List<Herramienta?>();
+        _visor.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(_visor.PasoActivo)) avisos.Add(_visor.PasoActivo); };
+        _visor.FijarPunto(1, 1);
+        Assert.Equal(Herramienta.DatumB, avisos[^1]);
+
+        _visor.GuiaVisible = false;
+        Assert.False(ConfiguracionApp.Cargar(Path.Combine(_raiz, "config.json")).GuiaMarcas);
+    }
+
+    [Fact]
     public async Task Cancelar_NoCambiaNada()
     {
         string a = Imagen(Carpeta(), "a.png");

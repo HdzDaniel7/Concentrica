@@ -5,6 +5,7 @@
              xmlns:vm="clr-namespace:Soldadura.App.ViewModels"
              xmlns:conv="clr-namespace:Soldadura.App.Converters"
              xmlns:img="clr-namespace:Soldadura.App.Imagen"
+             xmlns:dia="clr-namespace:Soldadura.App.Controls.Diagramas"
              AllowDrop="True" DragOver="OnArrastrar" Drop="OnSoltar"
              Focusable="True" FocusVisualStyle="{x:Null}">
     <UserControl.Resources>
@@ -142,6 +143,9 @@
                 <Button Content="Rehacer" Command="{Binding RehacerCommand}" Margin="4,0,0,0" ToolTip="Rehacer (Ctrl+Y)"/>
                 <Button Content="Limpiar" Command="{Binding LimpiarMarcasCommand}" Margin="4,0,0,0"
                         ToolTip="Quita todas las marcas de esta imagen (se puede deshacer con Ctrl+Z)."/>
+                <CheckBox Content="Guía de puntos" IsChecked="{Binding GuiaVisible}" Margin="8,0,0,0" VerticalAlignment="Center"
+                          Foreground="{DynamicResource PincelTextoPrimario}"
+                          ToolTip="Muestra sobre la imagen un ejemplo de dónde va el punto que toca."/>
             </WrapPanel>
 
             <Grid>
@@ -179,6 +183,40 @@
                     <TextBlock Text="{Binding Pista}" TextWrapping="Wrap" Foreground="{DynamicResource PincelTextoPrimario}"/>
                 </Border>
 
+                <!-- Guía pequeña: ejemplo de la marca que toca -->
+                <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="8" Padding="4" CornerRadius="6"
+                        Background="{DynamicResource PincelFondoPanel}" BorderBrush="{DynamicResource PincelBorde}" BorderThickness="1">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding GuiaVisible}" Value="True"/>
+                                        <Condition Binding="{Binding Cargando}" Value="False"/>
+                                        <Condition Binding="{Binding ErrorImagen}" Value="{x:Null}"/>
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </MultiDataTrigger>
+                                <DataTrigger Binding="{Binding ImagenActual}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <StackPanel>
+                        <dia:DiagramaMarcas x:Name="guia" Width="200" Height="144"
+                                            Paso="{Binding PasoActivo}" Espejo="{Binding GuiaEspejo}"/>
+                        <DockPanel Margin="0,4,0,0">
+                            <Button DockPanel.Dock="Right" Content="Ampliar" Padding="8,2" MinHeight="0" Command="{Binding AmpliarGuiaCommand}"
+                                    ToolTip="Ejemplo grande con las 8 marcas explicadas."/>
+                            <CheckBox Content="Voltear" IsChecked="{Binding GuiaEspejo}" VerticalAlignment="Center"
+                                      Foreground="{DynamicResource PincelTextoPrimario}"
+                                      ToolTip="Úsalo si la cara exterior queda a la derecha en tu foto. Solo cambia el dibujo."/>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+
                 <!-- Estado vacío -->
                 <Border HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16" Padding="16" CornerRadius="6"
                         Background="{DynamicResource PincelFondoPanel}">
@@ -198,6 +236,7 @@
                                    Foreground="{DynamicResource PincelTextoPrimario}"/>
                         <Button Content="Abrir imágenes…" Command="{Binding ElegirImagenesCommand}" Style="{StaticResource BotonPrimario}"/>
                         <Button Content="Elegir carpeta…" Command="{Binding ElegirCarpetaCommand}" Margin="0,6,0,0"/>
+                        <Button Content="Ver dónde van los puntos" Command="{Binding AmpliarGuiaCommand}" Margin="0,6,0,0"/>
                     </StackPanel>
                 </Border>
 
@@ -380,5 +419,50 @@
             </StackPanel>
         </ScrollViewer>
         </DockPanel>
+
+        <!-- Ejemplo grande con las 8 marcas -->
+        <Border Grid.ColumnSpan="3" Background="{DynamicResource PincelFondoPanel}" Padding="4"
+                Visibility="{Binding GuiaAmpliada, Converter={StaticResource Visible}, FallbackValue=Collapsed}">
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <Button x:Name="cerrarGuia" DockPanel.Dock="Right" Content="Entendido" Command="{Binding CerrarGuiaCommand}"
+                            Style="{StaticResource BotonPrimario}" ToolTip="Volver a la imagen (Esc)."/>
+                    <CheckBox DockPanel.Dock="Right" Content="Cara exterior a la derecha" IsChecked="{Binding GuiaEspejo}"
+                              VerticalAlignment="Center" Margin="0,0,12,0" Foreground="{DynamicResource PincelTextoPrimario}"/>
+                    <TextBlock Text="Dónde va cada punto" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
+                               Foreground="{DynamicResource PincelTextoPrimario}"/>
+                </DockPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="3*"/>
+                        <ColumnDefinition Width="2*"/>
+                    </Grid.ColumnDefinitions>
+                    <dia:DiagramaMarcas Completo="True" Width="NaN" Espejo="{Binding GuiaEspejo}"
+                                        HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+                    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Margin="12,0,0,0" Focusable="False">
+                        <StackPanel Margin="0,0,8,0">
+                            <ItemsControl ItemsSource="{Binding Pasos}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="0,0,0,8">
+                                            <TextBlock DockPanel.Dock="Left" Text="{Binding Numero, Mode=OneWay}" Width="20" FontWeight="Bold"
+                                                       Foreground="{DynamicResource PincelPrimario}"/>
+                                            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource PincelTextoPrimario}">
+                                                <Run Text="{Binding Nombre, Mode=OneWay}" FontWeight="SemiBold"/><Run Text=" "/><Run Text="{Binding Opcional, Mode=OneWay, Converter={x:Static img:TextoOpcional.Instancia}}"/><LineBreak/><Run Text="{Binding Instruccion, Mode=OneWay}"/>
+                                            </TextBlock>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Border Background="{DynamicResource PincelAvisoSuave}" CornerRadius="4" Padding="8">
+                                <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource PincelTextoPrimario}">
+                                    <Run Text="Tú solo marcas puntos; la aplicación mide en línea recta desde la cara exterior (cercano y lejano) y desde la superficie (profundidad y exceso)."/><LineBreak/><Run Text="Marca los bordes a la misma altura del cordón en todos los cortes: así se pueden comparar."/>
+                                </TextBlock>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </DockPanel>
+        </Border>
     </Grid>
 </UserControl>

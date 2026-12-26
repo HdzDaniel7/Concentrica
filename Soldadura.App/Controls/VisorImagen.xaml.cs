@@ -114,6 +114,8 @@ public partial class VisorImagen : UserControl
             MostrarImagen();
         else if (e.PropertyName == nameof(VisorImagenViewModel.ColorMarca))
             ActualizarOverlay();
+        else if (e.PropertyName == nameof(VisorImagenViewModel.GuiaAmpliada) && _vm?.GuiaAmpliada == true)
+            Dispatcher.BeginInvoke(() => cerrarGuia.Focus(), System.Windows.Threading.DispatcherPriority.Input);
         else if (e.PropertyName == nameof(VisorImagenViewModel.RutaSeleccionada) && _vm?.RutaSeleccionada is { } ruta)
             miniaturas.ScrollIntoView(ruta);
     }
@@ -229,6 +231,9 @@ public partial class VisorImagen : UserControl
 
     private void OnViewportSizeChanged(object sender, SizeChangedEventArgs e)
     {
+        // En ventanas pequeñas la guía se encoge para no tapar la pieza.
+        guia.Width = Math.Clamp(e.NewSize.Width * 0.3, 156, 220);
+        guia.Height = guia.Width * 0.72;
         if (_ajustado) Ajustar(); // si el usuario hizo zoom, se respeta
     }
 
@@ -266,6 +271,18 @@ public partial class VisorImagen : UserControl
     private void OnTecla(object sender, KeyEventArgs e)
     {
         if (_vm is null) return;
+        if (_vm.GuiaAmpliada)
+        {
+            // Con el ejemplo delante, los atajos no deben tocar las marcas que no se ven.
+            if (e.Key is Key.Escape or Key.Enter)
+            {
+                _vm.GuiaAmpliada = false;
+                e.Handled = true;
+                Focus();
+            }
+            else if (e.Key is not (Key.Tab or Key.Space or Key.Up or Key.Down or Key.PageUp or Key.PageDown)) e.Handled = true;
+            return;
+        }
         var foco = Keyboard.FocusedElement;
 
         if (foco is TextBox caja)

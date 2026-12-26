@@ -99,6 +99,15 @@ public partial class MainViewModel
         _config.Guardar();
     }
 
+    internal bool GuiaMarcasVisible => _config.GuiaMarcas;
+
+    internal void PersistirGuia(bool visible)
+    {
+        if (_config.GuiaMarcas == visible) return;
+        _config.GuiaMarcas = visible;
+        _config.Guardar();
+    }
+
     public void PersistirColorMarca(string nombre)
     {
         if (_config.ColorMarcaMedicion == nombre) return;

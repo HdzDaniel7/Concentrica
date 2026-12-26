@@ -94,16 +94,17 @@ public partial class VisorImagenViewModel : ObservableObject
     public VisorImagenViewModel(MainViewModel main)
     {
         _main = main;
+        _guiaVisible = main.GuiaMarcasVisible;
         Pasos = new[]
         {
-            Paso(Herramienta.DatumA, "Datum · punto A", "Datum A", "Clic en un extremo de la cara plana de referencia."),
-            Paso(Herramienta.DatumB, "Datum · punto B", "Datum B", "Clic en el otro extremo de la misma cara, bien separado."),
-            Paso(Herramienta.BordeCercano, "Borde cercano", "Cercano", "Borde del cordón más próximo al datum."),
-            Paso(Herramienta.BordeLejano, "Borde lejano", "Lejano", "Borde del cordón más alejado del datum."),
-            Paso(Herramienta.SuperficieA, "Superficie · punto A", "Sup. A", "Superficie del material base, a un lado del cordón."),
-            Paso(Herramienta.SuperficieB, "Superficie · punto B", "Sup. B", "Superficie del material base, al otro lado."),
-            Paso(Herramienta.Fondo, "Fondo de fusión", "Fondo", "Punto más profundo de la fusión."),
-            Paso(Herramienta.Corona, "Cresta del cordón", "Corona", "Punto más alto del cordón sobre la superficie.", opcional: true)
+            Paso(Herramienta.DatumA, "Datum · punto A", "Datum A", "Clic en la cara exterior recta de la pieza, cerca de un extremo."),
+            Paso(Herramienta.DatumB, "Datum · punto B", "Datum B", "Otro clic en la misma cara, lo más lejos posible del punto A."),
+            Paso(Herramienta.BordeCercano, "Borde cercano", "Cercano", "Borde del cordón más próximo a la cara exterior, en su parte angosta (no en la boca ancha)."),
+            Paso(Herramienta.BordeLejano, "Borde lejano", "Lejano", "El borde de enfrente, a la misma altura que el borde cercano."),
+            Paso(Herramienta.SuperficieA, "Superficie · punto A", "Sup. A", "Superficie de la pieza sin fundir, a un lado del cordón."),
+            Paso(Herramienta.SuperficieB, "Superficie · punto B", "Sup. B", "La misma superficie, al otro lado del cordón."),
+            Paso(Herramienta.Fondo, "Fondo de fusión", "Fondo", "Punto más profundo del cordón."),
+            Paso(Herramienta.Corona, "Cresta del cordón", "Corona", "Punto más alto del cordón, si sobresale de la superficie.", opcional: true)
         };
         Refrescar();
 
@@ -199,6 +200,19 @@ public partial class VisorImagenViewModel : ObservableObject
     public Color ColorMarcaMedia => ColoresMarca.Media(ColorMarca);
 
     partial void OnColorMarcaChanged(ColorMarca value) => _main.PersistirColorMarca(value.ToString());
+
+    // --- Guía de dónde va cada marca ---
+    /// <summary>Guía pequeña sobre la imagen; se recuerda entre sesiones.</summary>
+    [ObservableProperty] private bool _guiaVisible;
+    /// <summary>Ejemplo grande con todas las marcas explicadas.</summary>
+    [ObservableProperty] private bool _guiaAmpliada;
+    /// <summary>La cara exterior queda a la derecha de la foto.</summary>
+    [ObservableProperty] private bool _guiaEspejo;
+
+    partial void OnGuiaVisibleChanged(bool value) => _main.PersistirGuia(value);
+
+    [RelayCommand] private void AmpliarGuia() => GuiaAmpliada = true;
+    [RelayCommand] private void CerrarGuia() => GuiaAmpliada = false;
 
     [ObservableProperty] private PerfilMicroscopioModel? _perfilSeleccionado;
 
@@ -630,6 +644,7 @@ public partial class VisorImagenViewModel : ObservableObject
                 ? $"{(int)h + 1}/8 · {Pasos[(int)h].Nombre}{(Pasos[(int)h].Opcional ? " (opcional)" : "")}: {Pasos[(int)h].Instruccion}"
                 : "Marcas completas. Crea la muestra (Enter) o elige un paso para corregirlo.";
 
+        OnPropertyChanged(nameof(PasoActivo));
         CrearMuestraCommand.NotifyCanExecuteChanged();
         ActualizarMuestraCommand.NotifyCanExecuteChanged();
         DeshacerCommand.NotifyCanExecuteChanged();

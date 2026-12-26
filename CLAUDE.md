@@ -163,7 +163,7 @@ Cada modelo declara: medidas crudas que pide + fórmulas para anchoCordon / posi
 
 ## 17. Estado actual
 - Versión 2.0.0 (rediseño v2). Solución Soldadura.slnx: Soldadura.Core, Soldadura.App (WPF, MVVM Toolkit,
-  HelixToolkit.Wpf), Soldadura.Tests (138 pruebas), Soldadura.App.Tests (58). Build sin advertencias.
+  HelixToolkit.Wpf), Soldadura.Tests (138 pruebas), Soldadura.App.Tests (59). Build sin advertencias.
 - AvalonDock y Sqlite RETIRADOS. La interfaz es un flujo guiado, no paneles acoplables (sustituye lo dicho en 13).
 
 ### Núcleo (Soldadura.Core)
@@ -190,6 +190,8 @@ Cada modelo declara: medidas crudas que pide + fórmulas para anchoCordon / posi
   calibración con dos clics; aviso de escala sin confirmar.
 - Abrir imágenes: `BuscadorImagenes` (formatos, subcarpetas, carpeta gemela Desktop / OneDrive\Desktop). La escala Nikon
   de los metadatos (`LectorMetadatos`) se ofrece, nunca se aplica sola.
+- `DiagramaMarcas`: ejemplo de dónde van las 8 marcas (guía pequeña sobre la foto y vista ampliada). Los bordes se marcan en
+  la parte angosta del cordón, como en las fotos reales del usuario.
 - Página Herramientas (comparar puestas, Cp/Cpk, inclinación, estimar entre cortes): solo informa; cálculo en
   `Soldadura.Core/Herramientas`. Renombrado seguro de estudios y plantillas; tamaño de texto en tres pasos.
 - Colores solo por claves de `Temas/`; plantillas en `Estilos/Controles.xaml`.
