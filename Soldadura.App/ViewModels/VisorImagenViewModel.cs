@@ -259,9 +259,11 @@ public partial class VisorImagenViewModel : ObservableObject
         int turno = ++_busquedaActual;
         AvisoVacio = $"Buscando imágenes en «{NombreCarpeta(carpeta)}»…";
         ResultadoBusqueda r;
+        (string Carpeta, ResultadoBusqueda Resultado)? gemela = null;
         try
         {
             r = await Task.Run(() => BuscadorImagenes.Buscar(carpeta));
+            if (r.Imagenes.Count == 0) gemela = await Task.Run(() => BuscarEnGemela(carpeta));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -270,7 +272,27 @@ public partial class VisorImagenViewModel : ObservableObject
             return;
         }
         if (turno != _busquedaActual) return; // el usuario ya eligió otra
+        if (gemela is { } g && _main.Dialogos.Confirmar(
+                $"Esta carpeta no tiene imágenes:\n{carpeta}\n\n" +
+                $"Hay otra con el mismo nombre que sí tiene ({Cuenta(g.Resultado.Imagenes.Count)}):\n{g.Carpeta}\n\n¿Abrir esa?",
+                "Carpeta duplicada en OneDrive"))
+            (carpeta, r) = (g.Carpeta, g.Resultado);
         Mostrar(carpeta, r.Imagenes, seleccionar, Describir(carpeta, r));
+    }
+
+    /// <summary>Raíces donde puede estar duplicada una carpeta (sustituibles en pruebas).</summary>
+    internal (string? Perfil, string? OneDrive) RaicesUsuario { get; set; } =
+        (Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.GetEnvironmentVariable("OneDrive"));
+
+    private (string, ResultadoBusqueda)? BuscarEnGemela(string carpeta)
+    {
+        if (BuscadorImagenes.CarpetaGemela(carpeta, RaicesUsuario.Perfil, RaicesUsuario.OneDrive) is not { } otra) return null;
+        try
+        {
+            var r = BuscadorImagenes.Buscar(otra);
+            return r.Imagenes.Count > 0 ? (otra, r) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 
     private void Mostrar(string carpeta, IReadOnlyList<string> imagenes, string? seleccionar, string mensaje)
@@ -296,9 +318,9 @@ public partial class VisorImagenViewModel : ObservableObject
                 : $"{Cuenta(r.Imagenes.Count)}.";
         string formatos = $"Formatos que se pueden abrir: {BuscadorImagenes.FormatosLegibles}.";
         if (r.OtrosArchivos.Count == 0)
-            return $"La carpeta «{nombre}» no contiene imágenes, tampoco en sus subcarpetas. Elige otra. {formatos}";
+            return $"La carpeta «{nombre}» no contiene imágenes, tampoco en sus subcarpetas. Ruta: {carpeta}. {formatos}";
         string otros = string.Join(", ", r.OtrosArchivos.Take(4).Select(o => $"{o.Cantidad} {o.Extension}"));
-        return $"La carpeta «{nombre}» no contiene imágenes compatibles{(r.Recortada ? " entre los archivos revisados" : "")}. " +
+        return $"La carpeta «{nombre}» no contiene imágenes compatibles{(r.Recortada ? " entre los archivos revisados" : "")}. Ruta: {carpeta}. " +
                $"Hay: {otros}. {formatos} Si son del microscopio, expórtalas como TIFF o PNG.";
     }
 

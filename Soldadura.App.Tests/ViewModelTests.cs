@@ -19,7 +19,9 @@ internal sealed class DialogosFalsos : IDialogos
     public string Portapapeles = "";
 
     public RespuestaDialogo PreguntarSiNoCancelar(string mensaje, string titulo) { Preguntas++; return Respuesta; }
-    public bool Confirmar(string mensaje, string titulo) => true;
+    public bool RespuestaConfirmar = true;
+    public string UltimaConfirmacion = "";
+    public bool Confirmar(string mensaje, string titulo) { UltimaConfirmacion = mensaje; return RespuestaConfirmar; }
     public string? Carpeta;
     public string[] Archivos = [];
     public string? ElegirCarpeta(string titulo, string? carpetaInicial) => Carpeta;

@@ -68,6 +68,27 @@ internal static class BuscadorImagenes
         return new(Ordenar(imagenes), imagenes.Count > 0, recortada, otros);
     }
 
+    /// <summary>
+    /// La misma carpeta en el otro lado de OneDrive: con la copia de seguridad activada pueden coexistir
+    /// «Usuario\Desktop» y «Usuario\OneDrive\Desktop», y una de las dos puede estar vacía.
+    /// null si no hay equivalente.
+    /// </summary>
+    public static string? CarpetaGemela(string carpeta, string? perfilUsuario, string? oneDrive)
+    {
+        if (string.IsNullOrWhiteSpace(perfilUsuario) || string.IsNullOrWhiteSpace(oneDrive)) return null;
+        // OneDrive suele estar dentro del perfil: se comprueba primero.
+        string? gemela = Relativa(oneDrive, carpeta) is { } enNube ? Path.Combine(perfilUsuario, enNube)
+            : Relativa(perfilUsuario, carpeta) is { } local ? Path.Combine(oneDrive, local)
+            : null;
+        return Directory.Exists(gemela) ? gemela : null;
+    }
+
+    private static string? Relativa(string raiz, string carpeta)
+    {
+        string r = Path.GetRelativePath(raiz, carpeta);
+        return r is "." or ".." || Path.IsPathRooted(r) || r.StartsWith(".." + Path.DirectorySeparatorChar) ? null : r;
+    }
+
     private static bool EsOverlay(string ruta) =>
         string.Equals(Path.GetFileName(Path.GetDirectoryName(ruta)), "overlays", StringComparison.OrdinalIgnoreCase);
 }

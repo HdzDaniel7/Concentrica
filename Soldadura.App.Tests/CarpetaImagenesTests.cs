@@ -123,6 +123,21 @@ public sealed class CarpetaImagenesTests : IDisposable
         Assert.Equal(new[] { a, c }, _visor.Miniaturas);
     }
 
+    [Theory]
+    [InlineData(true, true)] [InlineData(false, true)] [InlineData(true, false)]
+    public async Task CarpetaVaciaConGemelaEnOneDrive_OfreceLaQueTieneImagenes(bool vaciaEnOneDrive, bool acepta)
+    {
+        string local = Carpeta("Desktop", "B CORTADA D"), nube = Carpeta("OneDrive", "Desktop", "B CORTADA D");
+        string foto = Imagen(vaciaEnOneDrive ? local : nube, "corte.jpg");
+        _visor.RaicesUsuario = (Carpeta(), Carpeta("OneDrive"));
+        _dialogos.RespuestaConfirmar = acepta;
+        await Elegir(vaciaEnOneDrive ? nube : local);
+
+        Assert.Contains(Path.GetDirectoryName(foto)!, _dialogos.UltimaConfirmacion);
+        Assert.Equal(acepta ? foto : null, _visor.RutaSeleccionada);
+        if (!acepta) Assert.Contains(nube, _visor.AvisoVacio); // la ruta completa distingue una de otra
+    }
+
     [Fact]
     public async Task Cancelar_NoCambiaNada()
     {
