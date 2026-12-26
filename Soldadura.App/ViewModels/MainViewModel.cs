@@ -58,9 +58,6 @@ public partial class MainViewModel : ObservableObject
             if (Enum.TryParse<ColorMarca>(_config.ColorMarcaMedicion, out var color))
                 Visor.ColorMarca = color;
 
-            if (Enum.TryParse<Pagina>(_config.UltimaPagina, out var pagina) && Enum.IsDefined(pagina))
-                PaginaActual = pagina;
-
             RaizHistorial = _config.RaizHistorial;
         }
 

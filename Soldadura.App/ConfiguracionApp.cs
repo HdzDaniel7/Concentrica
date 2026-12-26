@@ -24,9 +24,6 @@ internal sealed class ConfiguracionApp
     /// <summary>Color elegido para los marcadores de medición (nombre del enum ColorMarca).</summary>
     public string ColorMarcaMedicion { get; set; } = "Amarillo";
 
-    /// <summary>Última página visitada (nombre del enum Pagina).</summary>
-    public string UltimaPagina { get; set; } = "";
-
     public GeometriaVentana? Ventana { get; set; }
 
     /// <summary>Archivo del que se cargó y donde se guarda.</summary>

@@ -19,12 +19,6 @@ public partial class MainViewModel
     [NotifyCanExecuteChangedFor(nameof(AnteriorCommand))]
     private Pagina _paginaActual = Pagina.Estudios;
 
-    partial void OnPaginaActualChanged(Pagina value)
-    {
-        _config.UltimaPagina = value.ToString();
-        if (_suprimir == 0) _config.Guardar();
-    }
-
     [RelayCommand]
     private void IrAPagina(Pagina pagina) => PaginaActual = pagina;
 

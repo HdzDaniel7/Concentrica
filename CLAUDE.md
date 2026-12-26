@@ -183,7 +183,7 @@ Cada modelo declara: medidas crudas que pide + fórmulas para anchoCordon / posi
 - `Paginas/`: Estudios, Preparar, Medir (Tabla | Imagen), Resultados (Planta | 3D), Tendencia. Se crean al visitarlas.
 - `MainViewModel` en parciales por tema: Estudio, Muestras, Analisis, Perfiles, Historial, Exportar, Interfaz, Diagramas.
   Análisis automático (300 ms); nunca se muestran resultados obsoletos. `ResultadosViewModel` estructurado.
-- Cambios sin guardar con confirmación; borrador de recuperación en %LOCALAPPDATA%\\Concentrica\\borrador.json;
+- Cambios sin guardar con confirmación; borrador de recuperación en %LOCALAPPDATA%\Concentrica\borrador.json;
   errores en errores.log. Diálogos tras `IDialogos` (inyectable en pruebas).
 - `Controls/Diagramas/`: DiagramaSeccion, DiagramaPolar, DiagramaLineal, BarraCriterio, GraficoTendencia (OnRender).
   Convención: 0° arriba, ángulos en sentido horario, X analítico a 0°, Y analítico a 90°.
