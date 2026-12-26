@@ -1,6 +1,7 @@
 <UserControl x:Class="Soldadura.App.Controls.TendenciaView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:diag="clr-namespace:Soldadura.App.Controls.Diagramas">
 
     <DockPanel Margin="6,4,6,4">
 
@@ -9,7 +10,7 @@
             <Button Content="Analizar tendencia de runout"
                     Command="{Binding AnalizarTendenciaCommand}"
                     Padding="8,3" FontWeight="Bold"/>
-            <TextBlock Text="{Binding Estado}" Foreground="#444" FontSize="11"
+            <TextBlock Text="{Binding Estado}" Foreground="{DynamicResource PincelTextoSecundario}" FontSize="11"
                        TextWrapping="Wrap" Margin="0,4,0,0"/>
         </StackPanel>
 
@@ -18,6 +19,16 @@
                   ItemsSource="{Binding Puntos}"
                   AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
                   Margin="0,6,0,0" FontSize="11">
+            <DataGrid.Style>
+                <!-- Sin datos no se muestra la tabla vacía -->
+                <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Puntos.Count}" Value="0">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </DataGrid.Style>
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Puesta"
                                     Binding="{Binding NumeroPuesta}" Width="55"/>
@@ -41,11 +52,14 @@
 
             <TextBlock Grid.Row="0" Text="{Binding Resumen}"
                        TextWrapping="Wrap" Margin="0,0,0,6"
-                       FontStyle="Italic" Foreground="#333" FontSize="11"/>
+                       FontStyle="Italic" Foreground="{DynamicResource PincelTextoPrimario}" FontSize="11"/>
 
-            <Border Grid.Row="1" BorderBrush="#CCC" BorderThickness="1" Margin="2">
-                <Canvas x:Name="grafico" Background="White"
-                        SizeChanged="OnGraficoSizeChanged"/>
+            <Border Grid.Row="1" BorderBrush="{DynamicResource PincelBorde}" BorderThickness="1" Margin="2">
+                <diag:GraficoTendencia Puntos="{Binding Puntos}"
+                                       Pendiente="{Binding Pendiente}"
+                                       Ordenada="{Binding Ordenada}"
+                                       RunoutMaximo="{Binding RunoutMaximo}"
+                                       PuestaCruce="{Binding PuestaCruceLimite}"/>
             </Border>
         </Grid>
 

@@ -3,7 +3,6 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 using System.Windows.Media.Media3D;
 using HelixToolkit.Wpf;
@@ -29,14 +28,62 @@ public partial class VistaWeld3D : UserControl
             {
                 oldVm.PropertyChanged -= OnVmPropertyChanged;
                 oldVm.ObtenerSnapshot = null;
+                oldVm.FijarVisible(false);
             }
             if (e.NewValue is Visor3DViewModel newVm)
             {
                 newVm.PropertyChanged += OnVmPropertyChanged;
                 newVm.ObtenerSnapshot = RenderABytes;
-                ActualizarLabels();
+                newVm.FijarVisible(IsVisible);
+                ReconstruirLabels();
             }
         };
+
+        IsVisibleChanged += (_, _) =>
+        {
+            (DataContext as Visor3DViewModel)?.FijarVisible(IsVisible);
+            // Tras hacerse visible la proyección aún no es válida hasta el siguiente layout.
+            if (IsVisible) Dispatcher.BeginInvoke(ActualizarLabels, System.Windows.Threading.DispatcherPriority.Loaded);
+        };
+    }
+
+    // ── Cámara ───────────────────────────────────────────────────────────────────
+
+    private void OnIsometrica(object sender, RoutedEventArgs e) => VistaIsometrica();
+    private void OnSuperior(object sender, RoutedEventArgs e) => VistaSuperior();
+    private void OnLateral(object sender, RoutedEventArgs e) => VistaLateral();
+    private void OnAjustar(object sender, RoutedEventArgs e)
+    {
+        if (viewport.Camera is PerspectiveCamera cam) Encuadrar(cam.LookDirection, cam.UpDirection);
+    }
+
+    internal void VistaIsometrica()
+    {
+        double yaw = 225.0 * Math.PI / 180.0, pitch = 35.0 * Math.PI / 180.0;
+        var haciaCamara = new Vector3D(Math.Cos(pitch) * Math.Cos(yaw), Math.Cos(pitch) * Math.Sin(yaw), Math.Sin(pitch));
+        Encuadrar(-haciaCamara, new Vector3D(0, 0, 1));
+    }
+
+    /// <summary>Planta: marca 0° (+X) arriba, 90° a la derecha.</summary>
+    internal void VistaSuperior() => Encuadrar(new Vector3D(0, 0, -1), new Vector3D(1, 0, 0));
+
+    internal void VistaLateral() => Encuadrar(new Vector3D(1, 0, 0), new Vector3D(0, 0, 1));
+
+    /// <summary>Coloca la cámara mirando al centro, a la distancia que encuadra la pieza.</summary>
+    private void Encuadrar(Vector3D direccion, Vector3D arriba)
+    {
+        if (DataContext is not Visor3DViewModel vm || viewport.Camera is not PerspectiveCamera cam) return;
+        if (direccion.LengthSquared < 1e-12) return;
+        direccion.Normalize();
+
+        // FieldOfView es horizontal: en paneles anchos hay que alejarse según la proporción.
+        double aspecto = ActualWidth > 1 && ActualHeight > 1 ? ActualWidth / ActualHeight : 4.0 / 3.0;
+        double d = vm.RadioRef * 1.7 / Math.Tan(45.0 / 2 * Math.PI / 180.0) * Math.Max(1, aspecto * 0.85);
+
+        cam.FieldOfView   = 45;
+        cam.Position      = new Point3D(0, 0, 0) - direccion * d;
+        cam.LookDirection = direccion * d;
+        cam.UpDirection   = arriba;
     }
 
     // Resolución fija del render para el PDF (4:3), independiente del tamaño del panel.
@@ -51,7 +98,9 @@ public partial class VistaWeld3D : UserControl
     /// </summary>
     private byte[]? RenderABytes()
     {
-        if (DataContext is not Visor3DViewModel vm || !vm.HayDatos) return null;
+        if (DataContext is not Visor3DViewModel vm) return null;
+        vm.ConstruirSiPendiente();
+        if (!vm.HayDatos) return null;
         if (viewport.Camera is null) return null;
 
         const int w = RenderAncho, h = RenderAlto;
@@ -114,13 +163,14 @@ public partial class VistaWeld3D : UserControl
         return canvas;
     }
 
+    // Sin efectos (sombra): se rasterizan por software en cada movimiento de cámara.
     private static TextBlock CrearEtiqueta(string texto) => new()
     {
         Text       = texto,
         Foreground = Brushes.White,
+        FontFamily = new FontFamily("Segoe UI"),
         FontSize   = 11,
-        FontWeight = FontWeights.SemiBold,
-        Effect     = new DropShadowEffect { BlurRadius = 3, ShadowDepth = 1, Color = Colors.Black, Opacity = 0.9 }
+        FontWeight = FontWeights.SemiBold
     };
 
     private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -129,55 +179,38 @@ public partial class VistaWeld3D : UserControl
 
         if (!_camaraInicializada && DataContext is Visor3DViewModel vm && vm.Labels.Count > 0)
         {
-            EstablecerCamaraInicial(vm.RadioRef);
+            VistaIsometrica();
             _camaraInicializada = true;
         }
 
-        ActualizarLabels();
+        ReconstruirLabels();
     }
 
-    /// <summary>
-    /// Fija una perspectiva 3/4 ligera al cargar el primer resultado:
-    /// la cámara queda a ~3 radios de distancia, elevada ~35° y girada ~45° en yaw.
-    /// </summary>
-    private void EstablecerCamaraInicial(double radioRef)
-    {
-        double d = radioRef * 3.0;
-        double yaw   = 45.0 * Math.PI / 180.0;
-        double pitch = 35.0 * Math.PI / 180.0;
-
-        double x = d * Math.Cos(pitch) * Math.Sin(yaw);
-        double y = d * Math.Cos(pitch) * Math.Cos(yaw);
-        double z = d * Math.Sin(pitch);
-
-        if (viewport.Camera is PerspectiveCamera cam)
-        {
-            cam.Position    = new Point3D(x, y, z);
-            cam.LookDirection = new Vector3D(-x, -y, -z);
-            cam.UpDirection  = new Vector3D(0, 0, 1);
-            cam.FieldOfView  = 45;
-        }
-        else
-        {
-            // Si HelixViewport3D todavía no creó la cámara, usamos ZoomExtents como fallback.
-            viewport.ZoomExtents();
-        }
-    }
-
-    private void ActualizarLabels()
+    /// <summary>Crea los textos solo cuando cambian las etiquetas.</summary>
+    private void ReconstruirLabels()
     {
         labelCanvas.Children.Clear();
         if (DataContext is not Visor3DViewModel vm) return;
-
         foreach (var lbl in vm.Labels)
-        {
-            var pt2d = Viewport3DHelper.Point3DtoPoint2D(viewport.Viewport, new Point3D(lbl.X, lbl.Y, lbl.Z));
-            if (double.IsNaN(pt2d.X) || double.IsNaN(pt2d.Y)) continue;
+            labelCanvas.Children.Add(CrearEtiqueta(lbl.Texto));
+        ActualizarLabels();
+    }
 
-            var tb = CrearEtiqueta(lbl.Texto);
-            Canvas.SetLeft(tb, pt2d.X + 6);
-            Canvas.SetTop(tb, pt2d.Y - 8);
-            labelCanvas.Children.Add(tb);
+    /// <summary>Al mover la cámara solo se reposicionan los textos existentes.</summary>
+    private void ActualizarLabels()
+    {
+        if (DataContext is not Visor3DViewModel vm || labelCanvas.Children.Count != vm.Labels.Count) return;
+
+        for (int i = 0; i < vm.Labels.Count; i++)
+        {
+            var lbl = vm.Labels[i];
+            var tb = labelCanvas.Children[i];
+            var pt = Viewport3DHelper.Point3DtoPoint2D(viewport.Viewport, new Point3D(lbl.X, lbl.Y, lbl.Z));
+            bool visible = double.IsFinite(pt.X) && double.IsFinite(pt.Y);
+            tb.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            if (!visible) continue;
+            Canvas.SetLeft(tb, pt.X + 6);
+            Canvas.SetTop(tb, pt.Y - 8);
         }
     }
 }

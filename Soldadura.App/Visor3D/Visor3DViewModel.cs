@@ -12,21 +12,17 @@ namespace Soldadura.App.Visor3D;
 /// </summary>
 public sealed partial class Visor3DViewModel : ObservableObject
 {
-    // Umbrales de severidad normalizada (|valor − objetivo| / tolerancia).
-    private const double UmbralAmbar = 0.75;
-    private const double UmbralRojo  = 1.00;
-
     // Proporciones geométricas relativas al radio del anillo.
     private const double RadioBarra            = 0.035;
     private const double RadioCentroIdeal      = 0.06;
     private const double RadioCentroReal       = 0.06;
     private const double FraccionGrossorAnillo = 0.012;
-    private const int    DivCirculo            = 8;
-    private const int    DivEsfera             = 12;
+    private const int    DivCirculo            = 6;
+    private const int    DivEsfera             = 8;
     private const int    PuntosAnillo          = 60;
 
     // Perfil del nugget de soldadura (sólido de revolución).
-    private const int    DivPerfil             = 20;
+    private const int    DivPerfil             = 16;
     private const double FraccionCuello        = 0.5;
     private const double FraccionAlturaCuello  = 0.85;
 
@@ -48,19 +44,59 @@ public sealed partial class Visor3DViewModel : ObservableObject
     /// <summary>Etiquetas; el control las reposiciona al mover la cámara.</summary>
     public IReadOnlyList<LabelInfo> Labels { get; private set; } = [];
 
-    [ObservableProperty] private string _mensajeEstado = "Ejecuta un análisis para ver la vista 3D.";
+    private const string MensajeInicial = "Ejecuta un análisis para ver la vista 3D.";
+
+    [ObservableProperty] private string _mensajeEstado = MensajeInicial;
+
+    /// <summary>Textos de la leyenda: describen la regla de color realmente aplicada.</summary>
+    [ObservableProperty] private string _leyendaPasa = "";
+    [ObservableProperty] private string _leyendaRevisar = "";
+    [ObservableProperty] private string _leyendaNoPasa = "";
+    [ObservableProperty] private bool _hayLimitesProfundidad;
 
     public bool HayDatos   => string.IsNullOrEmpty(MensajeEstado) && Modelo.Children.Count > 0;
     public bool HayMensaje => !string.IsNullOrEmpty(MensajeEstado);
 
-    partial void OnMensajeEstadoChanged(string value)
+    partial void OnMensajeEstadoChanged(string value) => NotificarEstado();
+
+    private void NotificarEstado()
     {
         OnPropertyChanged(nameof(HayDatos));
         OnPropertyChanged(nameof(HayMensaje));
     }
 
-    /// <summary>Reconstruye la escena completa. Llamar desde hilo de UI.</summary>
+    // Datos a la espera de construirse: la escena solo se arma si se va a ver (o a exportar).
+    private (IReadOnlyList<Muestra> Muestras, ResultadoAnalisis Analisis,
+             GeometriaObjetivo Objetivo, Especificaciones Spec)? _pendiente;
+    private bool _visible;
+
+    /// <summary>La vista informa si está en pantalla.</summary>
+    internal void FijarVisible(bool visible)
+    {
+        _visible = visible;
+        if (visible) ConstruirSiPendiente();
+    }
+
+    /// <summary>Guarda los datos y reconstruye la escena si la vista está visible. Llamar desde hilo de UI.</summary>
     public void Actualizar(
+        IReadOnlyList<Muestra> muestras,
+        ResultadoAnalisis analisis,
+        GeometriaObjetivo objetivo,
+        Especificaciones especificaciones)
+    {
+        _pendiente = (muestras, analisis, objetivo, especificaciones);
+        if (_visible) ConstruirSiPendiente();
+    }
+
+    /// <summary>Construye ahora la escena pendiente, si la hay.</summary>
+    internal void ConstruirSiPendiente()
+    {
+        if (_pendiente is not { } d) return;
+        _pendiente = null;
+        Construir(d.Muestras, d.Analisis, d.Objetivo, d.Spec);
+    }
+
+    private void Construir(
         IReadOnlyList<Muestra> muestras,
         ResultadoAnalisis analisis,
         GeometriaObjetivo objetivo,
@@ -70,24 +106,21 @@ public sealed partial class Visor3DViewModel : ObservableObject
 
         if (muestras.Count == 0)
         {
-            FijarLabels([]);
-            MensajeEstado = "Sin muestras para visualizar.";
+            Vaciar("Sin muestras para visualizar.");
             return;
         }
         if (analisis.Radial is null)
         {
-            FijarLabels([]);
-            MensajeEstado = "Vista 3D de concentricidad: requiere análisis radial (soldadura circular con datum externo).";
+            Vaciar("Vista 3D de concentricidad: requiere análisis radial (soldadura circular con datum externo).");
             return;
         }
-
-        MensajeEstado = "";
 
         var ajuste  = analisis.Radial.Ajuste;
         var recomen = analisis.Recomendacion;
         double radioRef = objetivo.RadioObjetivo ?? ajuste.RadioMedio;
         RadioRef = radioRef > 0 ? radioRef : 5.0;
 
+        ActualizarLeyenda(especificaciones);
         AgregarLuces();
         AgregarPlanosReferencia(RadioRef, objetivo.ProfundidadObjetivo);
         AgregarAnilloReferencia(RadioRef);
@@ -96,6 +129,10 @@ public sealed partial class Visor3DViewModel : ObservableObject
         AgregarCentros(ajuste);
         AgregarFlechaAjuste(ajuste, recomen);
 
+        // El estado se notifica con el modelo ya lleno; antes la leyenda nunca aparecía.
+        MensajeEstado = "";
+        NotificarEstado();
+
         // RadioRef debe estar actualizado ANTES de FijarLabels para que el control pueda leer
         // el valor correcto al recibir el evento PropertyChanged(Labels).
         FijarLabels(ConstruirLabels(muestras, ajuste));
@@ -103,10 +140,30 @@ public sealed partial class Visor3DViewModel : ObservableObject
 
     public void Limpiar()
     {
+        _pendiente = null;
         Modelo.Children.Clear();
-        FijarLabels([]);
-        MensajeEstado = "Ejecuta un análisis para ver la vista 3D.";
+        Vaciar(MensajeInicial);
     }
+
+    private void Vaciar(string mensaje)
+    {
+        FijarLabels([]);
+        MensajeEstado = mensaje;
+        NotificarEstado();
+    }
+
+    private void ActualizarLeyenda(Especificaciones spec)
+    {
+        double marg = Math.Max(spec.MargenRevision, 0.01);
+        HayLimitesProfundidad = spec.ProfundidadMinima.HasValue || spec.ProfundidadMaxima.HasValue;
+        LeyendaPasa    = $"Dentro de los límites, a más de {marg:0.###} mm de ellos";
+        LeyendaRevisar = $"A ±{marg:0.###} mm de un límite (revisar)";
+        LeyendaNoPasa  = $"Fuera de un límite por más de {marg:0.###} mm";
+    }
+
+    /// <summary>Punto de la escena. Y se invierte para que, visto desde arriba, el ángulo crezca en sentido horario.</summary>
+    private static Point3D Polar(double r, double theta, double z = 0) =>
+        new(r * Math.Cos(theta), -r * Math.Sin(theta), z);
 
     private void FijarLabels(IReadOnlyList<LabelInfo> labels)
     {
@@ -125,11 +182,14 @@ public sealed partial class Visor3DViewModel : ObservableObject
             double theta = m.AnguloOPosicion * Math.PI / 180.0;
             double r = m.PosicionCentral;
             double z = (m.ExcesoCordon > 1e-6 ? m.ExcesoCordon : 0) + offsetZ;
-            labels.Add(new LabelInfo($"#{m.NumeroMuestra}", r * Math.Cos(theta), r * Math.Sin(theta), z));
+            var p = Polar(r, theta, z);
+            labels.Add(new LabelInfo($"#{m.NumeroMuestra}", p.X, p.Y, p.Z));
         }
         labels.Add(new LabelInfo("Centro ideal", 0, 0, offsetZ));
+        labels.Add(new LabelInfo("0°", RadioRef * 1.3, 0, 0));
+        labels.Add(new LabelInfo("90°", 0, -RadioRef * 1.3, 0));
         if (ajuste.AmplitudDescentrado > 1e-6)
-            labels.Add(new LabelInfo("Centro real", ajuste.DescentradoX, ajuste.DescentradoY, offsetZ));
+            labels.Add(new LabelInfo("Centro real", ajuste.DescentradoX, -ajuste.DescentradoY, offsetZ));
         return labels;
     }
 
@@ -137,19 +197,25 @@ public sealed partial class Visor3DViewModel : ObservableObject
 
     private void AgregarLuces()
     {
-        Modelo.Children.Add(new AmbientLight { Color = Visor3DColores.LuzAmbiente });
+        AgregarLuz(new AmbientLight { Color = Visor3DColores.LuzAmbiente });
         // Luz principal: desde arriba y frente
-        Modelo.Children.Add(new DirectionalLight
+        AgregarLuz(new DirectionalLight
         {
             Color     = Visor3DColores.LuzDireccional,
-            Direction = new Vector3D(-1, -1.5, -2)
+            Direction = new Vector3D(-1, 1.5, -2)
         });
         // Luz de relleno secundaria: desde el lado opuesto para dar volumen sin quemar
-        Modelo.Children.Add(new DirectionalLight
+        AgregarLuz(new DirectionalLight
         {
             Color     = Visor3DColores.LuzRelleno,
-            Direction = new Vector3D(1, 0.5, -0.5)
+            Direction = new Vector3D(1, -0.5, -0.5)
         });
+    }
+
+    private void AgregarLuz(Light luz)
+    {
+        luz.Freeze();
+        Modelo.Children.Add(luz);
     }
 
     // ── Planos de referencia ─────────────────────────────────────────────────────
@@ -191,7 +257,7 @@ public sealed partial class Visor3DViewModel : ObservableObject
         {
             double t = 2 * Math.PI * i / PuntosAnillo;
             double r = ajuste.Evaluar(t);
-            path.Add(new Point3D(r * Math.Cos(t), r * Math.Sin(t), 0));
+            path.Add(Polar(r, t));
         }
         var mesh = BuildTube(path, tubeR, DivCirculo, closed: false);
         Agregar(mesh, Visor3DColores.Difuso(Visor3DColores.CurvaAjustada));
@@ -208,7 +274,7 @@ public sealed partial class Visor3DViewModel : ObservableObject
         {
             double theta = m.AnguloOPosicion * Math.PI / 180.0;
             double r = m.PosicionCentral;
-            var centro = new Point3D(r * Math.Cos(theta), r * Math.Sin(theta), 0);
+            var centro = Polar(r, theta);
 
             double profundidad = Math.Max(m.Profundidad, 1e-4);
             double exceso = Math.Max(m.ExcesoCordon, 0);
@@ -235,7 +301,7 @@ public sealed partial class Visor3DViewModel : ObservableObject
         double? maxP = spec.ProfundidadMaxima;
 
         if (!minP.HasValue && !maxP.HasValue)
-            return Visor3DColores.Pasa; // sin especificación de penetración → neutro
+            return Visor3DColores.SinLimite;
 
         double prof  = m.Profundidad;
         double marg  = Math.Max(spec.MargenRevision, 0.01);
@@ -256,9 +322,10 @@ public sealed partial class Visor3DViewModel : ObservableObject
         if (spec.ExcesoCordonMaximo is not double maxExc)
             return Visor3DColores.CoronaNeutral;
 
-        double sev = m.ExcesoCordon / maxExc;
-        if (sev >= UmbralRojo)  return Visor3DColores.NoPasa;
-        if (sev >= UmbralAmbar) return Visor3DColores.Revisar;
+        // Misma banda ±margen que el motor de normas.
+        double marg = Math.Max(spec.MargenRevision, 0.01);
+        if (m.ExcesoCordon > maxExc + marg) return Visor3DColores.NoPasa;
+        if (m.ExcesoCordon > maxExc - marg) return Visor3DColores.Revisar;
         return Visor3DColores.Pasa;
     }
 
@@ -270,7 +337,7 @@ public sealed partial class Visor3DViewModel : ObservableObject
                 Visor3DColores.DifusoEmisor(Visor3DColores.CentroIdeal));
 
         double cx = ajuste.DescentradoX;
-        double cy = ajuste.DescentradoY;
+        double cy = -ajuste.DescentradoY;
         if (cx * cx + cy * cy < 1e-12) return;
 
         Agregar(BuildSphere(new Point3D(cx, cy, 0), RadioCentroReal, DivEsfera),
@@ -284,7 +351,7 @@ public sealed partial class Visor3DViewModel : ObservableObject
         if (recomen.SoloMecanico) return;
 
         double cx = ajuste.DescentradoX;
-        double cy = ajuste.DescentradoY;
+        double cy = -ajuste.DescentradoY;
         double amp = Math.Sqrt(cx * cx + cy * cy);
         if (amp < 1e-6) return;
 
@@ -310,7 +377,9 @@ public sealed partial class Visor3DViewModel : ObservableObject
     private void Agregar(MeshGeometry3D mesh, Material material)
     {
         mesh.Freeze();
-        Modelo.Children.Add(new GeometryModel3D(mesh, material) { BackMaterial = material });
+        var modelo = new GeometryModel3D(mesh, material) { BackMaterial = material };
+        modelo.Freeze();
+        Modelo.Children.Add(modelo);
     }
 
     // ── Generadores de malla WPF ─────────────────────────────────────────────────
@@ -643,9 +712,7 @@ public sealed partial class Visor3DViewModel : ObservableObject
             int i0 = j  * 2, e0 = j  * 2 + 1;
             int i1 = j1 * 2, e1 = j1 * 2 + 1;
             idx.Add(i0); idx.Add(e0); idx.Add(e1);
-            idx.Add(i0); idx.Add(e1); idx.Add(i1);
-            idx.Add(i0); idx.Add(e1); idx.Add(e0);
-            idx.Add(i0); idx.Add(i1); idx.Add(e1);
+            idx.Add(i0); idx.Add(e1); idx.Add(i1); // la otra cara la pinta BackMaterial
         }
 
         return new MeshGeometry3D { Positions = pos, TriangleIndices = idx };
