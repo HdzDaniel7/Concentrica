@@ -85,7 +85,7 @@ Cada modelo declara: medidas crudas que pide + fórmulas para anchoCordon / posi
   · MedicionEnPantalla (OPCIONAL): clic sobre la imagen para marcar datum y bordes → calcula
     distanciaBordeCercano, distanciaBordeLejano y profundidad con la escala.
 - Visor: elegir carpeta de imágenes; tira de miniaturas con nombres de archivo; navegación con botones,
-  flechas del teclado y clic. Formatos PNG, JPG, TIFF. Lienzo grande con zoom (rueda), pan y ajustar-a-ventana / 1:1.
+  flechas del teclado y clic. Formatos: los de `BuscadorImagenes` (PNG, JPG, TIFF, BMP, GIF, WebP, HEIC…). Lienzo grande con zoom (rueda), pan y ajustar-a-ventana / 1:1.
 - Especificaciones de microscopio guardables (perfilMicroscopio + objetivo → escalaMmPorPixel) para no recalibrar;
   también leer metadatos de la imagen cuando existan, o escribir mm/píxel a mano.
 - En MedicionEnPantalla: guardar coordenadas en píxeles de las marcas (auditable/reproducible) y un overlay junto a la cruda.

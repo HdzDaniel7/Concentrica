@@ -88,6 +88,17 @@ public partial class MainViewModel
     }
 
     /// <summary>Persiste el color de marcas de medición elegido en el visor.</summary>
+    internal IDialogos Dialogos => _dialogos;
+
+    internal string? UltimaCarpetaImagenes => _config.UltimaCarpetaImagenes;
+
+    internal void RecordarCarpetaImagenes(string carpeta)
+    {
+        if (_config.UltimaCarpetaImagenes == carpeta) return;
+        _config.UltimaCarpetaImagenes = carpeta;
+        _config.Guardar();
+    }
+
     public void PersistirColorMarca(string nombre)
     {
         if (_config.ColorMarcaMedicion == nombre) return;

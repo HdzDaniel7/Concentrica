@@ -5,6 +5,7 @@
              xmlns:vm="clr-namespace:Soldadura.App.ViewModels"
              xmlns:conv="clr-namespace:Soldadura.App.Converters"
              xmlns:img="clr-namespace:Soldadura.App.Imagen"
+             AllowDrop="True" DragOver="OnArrastrar" Drop="OnSoltar"
              Focusable="True" FocusVisualStyle="{x:Null}">
     <UserControl.Resources>
         <conv:DoubleFlexibleConverter x:Key="Dbl"/>
@@ -75,8 +76,10 @@
 
         <!-- Miniaturas (virtualizadas) -->
         <DockPanel Grid.Column="0" Margin="0,0,6,0">
+            <Button DockPanel.Dock="Top" Content="Abrir imágenes…" Command="{Binding ElegirImagenesCommand}"
+                    Margin="0,0,0,4" ToolTip="Si eliges una, se abre toda su carpeta; si eliges varias, solo esas. PNG, JPG, TIFF, BMP, GIF, WebP, HEIC…"/>
             <Button DockPanel.Dock="Top" Content="Elegir carpeta…" Command="{Binding ElegirCarpetaCommand}"
-                    Margin="0,0,0,6" ToolTip="Carpeta con las imágenes del microscopio (PNG, JPG, TIFF)."/>
+                    Margin="0,0,0,6" ToolTip="Abre todas las imágenes de una carpeta. Si no tiene, busca en sus subcarpetas."/>
             <ListBox x:Name="miniaturas" ItemsSource="{Binding Miniaturas}" SelectedItem="{Binding RutaSeleccionada}"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      Background="{DynamicResource PincelFondoControl}" BorderBrush="{DynamicResource PincelBorde}"
@@ -189,11 +192,12 @@
                             </Style.Triggers>
                         </Style>
                     </Border.Style>
-                    <StackPanel MaxWidth="260">
-                        <TextBlock Text="Elige una carpeta de imágenes o selecciona una miniatura."
+                    <StackPanel MaxWidth="340">
+                        <TextBlock Text="{Binding AvisoVacio}"
                                    TextWrapping="Wrap" TextAlignment="Center" Margin="0,0,0,10"
                                    Foreground="{DynamicResource PincelTextoPrimario}"/>
-                        <Button Content="Elegir carpeta…" Command="{Binding ElegirCarpetaCommand}" Style="{StaticResource BotonPrimario}"/>
+                        <Button Content="Abrir imágenes…" Command="{Binding ElegirImagenesCommand}" Style="{StaticResource BotonPrimario}"/>
+                        <Button Content="Elegir carpeta…" Command="{Binding ElegirCarpetaCommand}" Margin="0,6,0,0"/>
                     </StackPanel>
                 </Border>
 

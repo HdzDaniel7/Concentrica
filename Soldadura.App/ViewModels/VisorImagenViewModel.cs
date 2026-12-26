@@ -5,7 +5,6 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Microsoft.Win32;
 using Soldadura.App.Imagen;
 using Soldadura.Core.Imagen;
 using Soldadura.Core.Modelo;
@@ -73,7 +72,7 @@ public partial class VisorImagenViewModel : ObservableObject
 {
     private const int TotalMarcas = 8;
     private const int LimiteDeshacer = 100;
-    private static readonly string[] Extensiones = { ".png", ".jpg", ".jpeg", ".tif", ".tiff" };
+    private const string AvisoInicial = "Abre las imágenes del microscopio: elígelas, elige su carpeta o arrástralas aquí.";
 
     private sealed record Instantanea(Punto2D?[] Puntos, Herramienta? Paso);
 
@@ -90,6 +89,7 @@ public partial class VisorImagenViewModel : ObservableObject
     private readonly SemaphoreSlim _turnoCarga = new(1, 1);
     private SesionImagen _sesion = new();
     private int _cargaActual;
+    private int _busquedaActual;
 
     public VisorImagenViewModel(MainViewModel main)
     {
@@ -117,6 +117,9 @@ public partial class VisorImagenViewModel : ObservableObject
     [ObservableProperty] private BitmapSource? _imagenActual;
     [ObservableProperty] private string? _errorImagen;
     [ObservableProperty] private bool _cargando;
+
+    /// <summary>Texto del lienzo cuando no hay imagen: qué hacer o por qué la carpeta no sirvió.</summary>
+    [ObservableProperty] private string _avisoVacio = AvisoInicial;
 
     // --- Microscopio / escala (valor inicial del ejemplo: 230 px = 1 mm, sin confirmar) ---
     [ObservableProperty] private string _perfilMicroscopio = "Nikon";
@@ -151,7 +154,7 @@ public partial class VisorImagenViewModel : ObservableObject
     /// <summary>Ángulo/posición del corte para la muestra que se cree desde la imagen.</summary>
     [ObservableProperty] private double _angulo;
 
-    [ObservableProperty] private string _estado = "Elige una carpeta de imágenes.";
+    [ObservableProperty] private string _estado = "Sin imágenes abiertas.";
     [ObservableProperty] private string _medidasPreview = "";
     [ObservableProperty] private string _pista = "";
 
@@ -210,33 +213,99 @@ public partial class VisorImagenViewModel : ObservableObject
     // ── Carpeta e imagen ─────────────────────────────────────────────────────────
 
     [RelayCommand]
-    private void ElegirCarpeta()
+    private async Task ElegirCarpeta()
     {
-        var dlg = new OpenFolderDialog { Title = "Elige la carpeta de imágenes del microscopio" };
-        if (dlg.ShowDialog() != true) return;
+        if (_main.Dialogos.ElegirCarpeta("Elige la carpeta de imágenes del microscopio", _main.UltimaCarpetaImagenes) is { } carpeta)
+            await AbrirCarpetaAsync(carpeta);
+    }
 
-        List<string> archivos;
-        try
+    /// <summary>Elegir archivos viéndolos: con uno se abre toda su carpeta; con varios, solo esos.</summary>
+    [RelayCommand]
+    private async Task ElegirImagenes()
+    {
+        var rutas = _main.Dialogos.ElegirArchivos(
+            "Elige una o varias imágenes", BuscadorImagenes.FiltroDialogo, _main.UltimaCarpetaImagenes);
+        await AbrirRutasAsync(rutas);
+    }
+
+    /// <summary>Abre lo elegido o soltado sobre el visor: una carpeta, una imagen (con sus vecinas) o varias.</summary>
+    public async Task AbrirRutasAsync(IReadOnlyList<string> rutas)
+    {
+        if (rutas.Count == 0) return;
+        if (Directory.Exists(rutas[0]))
         {
-            archivos = Directory.EnumerateFiles(dlg.FolderName)
-                .Where(f => Extensiones.Contains(Path.GetExtension(f).ToLowerInvariant()))
-                .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
-                .ToList();
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Estado = $"No se pudo leer la carpeta: {ex.Message}";
+            await AbrirCarpetaAsync(rutas[0]);
             return;
         }
-
-        CarpetaImagenes = dlg.FolderName;
-        Miniaturas.Clear();
-        foreach (string f in archivos) Miniaturas.Add(f);
-        RutaSeleccionada = archivos.FirstOrDefault();
-        Estado = archivos.Count == 0
-            ? "No hay imágenes (PNG/JPG/TIFF) en la carpeta."
-            : $"{archivos.Count} imágenes.";
+        var imagenes = BuscadorImagenes.Ordenar(rutas.Where(BuscadorImagenes.EsCompatible));
+        string carpeta = Path.GetDirectoryName(rutas[0]) ?? "";
+        if (imagenes.Count == 0)
+        {
+            _busquedaActual++; // descarta una búsqueda de carpeta aún en curso
+            Mostrar(carpeta, imagenes, null,
+                $"«{Path.GetFileName(rutas[0])}» no es una imagen compatible. Formatos: {BuscadorImagenes.FormatosLegibles}.");
+        }
+        else if (imagenes.Count == 1)
+            await AbrirCarpetaAsync(carpeta, imagenes[0]);
+        else
+        {
+            _busquedaActual++;
+            Mostrar(carpeta, imagenes, null, $"{imagenes.Count} imágenes.");
+        }
     }
+
+    private async Task AbrirCarpetaAsync(string carpeta, string? seleccionar = null)
+    {
+        int turno = ++_busquedaActual;
+        AvisoVacio = $"Buscando imágenes en «{NombreCarpeta(carpeta)}»…";
+        ResultadoBusqueda r;
+        try
+        {
+            r = await Task.Run(() => BuscadorImagenes.Buscar(carpeta));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            if (turno == _busquedaActual)
+                AvisoVacio = Estado = $"No se pudo leer la carpeta «{NombreCarpeta(carpeta)}»: {ex.Message}";
+            return;
+        }
+        if (turno != _busquedaActual) return; // el usuario ya eligió otra
+        Mostrar(carpeta, r.Imagenes, seleccionar, Describir(carpeta, r));
+    }
+
+    private void Mostrar(string carpeta, IReadOnlyList<string> imagenes, string? seleccionar, string mensaje)
+    {
+        CarpetaImagenes = carpeta;
+        if (imagenes.Count > 0) _main.RecordarCarpetaImagenes(carpeta);
+        RutaSeleccionada = null;
+        Miniaturas.Clear();
+        foreach (string f in imagenes) Miniaturas.Add(f);
+        RutaSeleccionada = seleccionar is null
+            ? imagenes.FirstOrDefault()
+            : imagenes.FirstOrDefault(f => string.Equals(f, seleccionar, StringComparison.OrdinalIgnoreCase)) ?? imagenes.FirstOrDefault();
+        AvisoVacio = imagenes.Count == 0 ? mensaje : AvisoInicial;
+        Estado = mensaje;
+    }
+
+    private static string Describir(string carpeta, ResultadoBusqueda r)
+    {
+        string nombre = NombreCarpeta(carpeta);
+        if (r.Imagenes.Count > 0)
+            return r.EnSubcarpetas
+                ? $"{Cuenta(r.Imagenes.Count)} en las subcarpetas de «{nombre}»."
+                : $"{Cuenta(r.Imagenes.Count)}.";
+        string formatos = $"Formatos que se pueden abrir: {BuscadorImagenes.FormatosLegibles}.";
+        if (r.OtrosArchivos.Count == 0)
+            return $"La carpeta «{nombre}» no contiene imágenes, tampoco en sus subcarpetas. Elige otra. {formatos}";
+        string otros = string.Join(", ", r.OtrosArchivos.Take(4).Select(o => $"{o.Cantidad} {o.Extension}"));
+        return $"La carpeta «{nombre}» no contiene imágenes compatibles{(r.Recortada ? " entre los archivos revisados" : "")}. " +
+               $"Hay: {otros}. {formatos} Si son del microscopio, expórtalas como TIFF o PNG.";
+    }
+
+    private static string Cuenta(int n) => n == 1 ? "1 imagen" : $"{n} imágenes";
+
+    private static string NombreCarpeta(string carpeta) =>
+        Path.GetFileName(Path.TrimEndingDirectorySeparator(carpeta)) is { Length: > 0 } n ? n : carpeta;
 
     [RelayCommand]
     private void ImagenAnterior() => MoverImagen(-1);

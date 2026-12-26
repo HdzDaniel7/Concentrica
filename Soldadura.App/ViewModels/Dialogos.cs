@@ -12,7 +12,9 @@ public interface IDialogos
 {
     RespuestaDialogo PreguntarSiNoCancelar(string mensaje, string titulo);
     bool Confirmar(string mensaje, string titulo);
-    string? ElegirCarpeta(string titulo);
+    string? ElegirCarpeta(string titulo, string? carpetaInicial = null);
+    /// <summary>Uno o varios archivos existentes; vacío si se cancela.</summary>
+    IReadOnlyList<string> ElegirArchivos(string titulo, string filtro, string? carpetaInicial);
     string? ElegirDestino(string titulo, string filtro, string nombreSugerido);
     string LeerPortapapeles();
     void CopiarAlPortapapeles(string texto);
@@ -33,11 +35,22 @@ internal sealed class DialogosWindows : IDialogos
     public bool Confirmar(string mensaje, string titulo) =>
         MessageBox.Show(mensaje, titulo, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
 
-    public string? ElegirCarpeta(string titulo)
+    public string? ElegirCarpeta(string titulo, string? carpetaInicial)
     {
-        var dlg = new OpenFolderDialog { Title = titulo };
+        var dlg = new OpenFolderDialog { Title = titulo, InitialDirectory = Existente(carpetaInicial) };
         return dlg.ShowDialog() == true ? dlg.FolderName : null;
     }
+
+    public IReadOnlyList<string> ElegirArchivos(string titulo, string filtro, string? carpetaInicial)
+    {
+        var dlg = new OpenFileDialog
+        {
+            Title = titulo, Filter = filtro, Multiselect = true, InitialDirectory = Existente(carpetaInicial)
+        };
+        return dlg.ShowDialog() == true ? dlg.FileNames : [];
+    }
+
+    private static string Existente(string? carpeta) => System.IO.Directory.Exists(carpeta) ? carpeta : "";
 
     public string? ElegirDestino(string titulo, string filtro, string nombreSugerido)
     {

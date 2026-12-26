@@ -20,7 +20,10 @@ internal sealed class DialogosFalsos : IDialogos
 
     public RespuestaDialogo PreguntarSiNoCancelar(string mensaje, string titulo) { Preguntas++; return Respuesta; }
     public bool Confirmar(string mensaje, string titulo) => true;
-    public string? ElegirCarpeta(string titulo) => null;
+    public string? Carpeta;
+    public string[] Archivos = [];
+    public string? ElegirCarpeta(string titulo, string? carpetaInicial) => Carpeta;
+    public IReadOnlyList<string> ElegirArchivos(string titulo, string filtro, string? carpetaInicial) => Archivos;
     public string? ElegirDestino(string titulo, string filtro, string nombreSugerido) => null;
     public string LeerPortapapeles() => Portapapeles;
     public void CopiarAlPortapapeles(string texto) => Portapapeles = texto;

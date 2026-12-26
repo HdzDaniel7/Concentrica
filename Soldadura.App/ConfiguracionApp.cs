@@ -18,6 +18,9 @@ internal sealed class ConfiguracionApp
 {
     public string RaizHistorial { get; set; } = "";
 
+    /// <summary>Última carpeta de imágenes abierta: punto de partida de los diálogos.</summary>
+    public string? UltimaCarpetaImagenes { get; set; }
+
     /// <summary>true = tema oscuro; false = tema claro (default).</summary>
     public bool TemaOscuro { get; set; } = false;
 

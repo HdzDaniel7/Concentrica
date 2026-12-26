@@ -38,7 +38,12 @@ internal static class CargadorImagen
         catch (UnauthorizedAccessException) { return Fallo(ruta, "no hay permiso para leerlo"); }
         catch (IOException) { return Fallo(ruta, "no se pudo leer (¿en uso o sin conexión?)"); }
         catch (OutOfMemoryException) { return Fallo(ruta, "es demasiado grande para la memoria disponible"); }
-        catch (Exception) { return Fallo(ruta, "el archivo está dañado o no es una imagen compatible"); }
+        catch (Exception)
+        {
+            return Fallo(ruta, BuscadorImagenes.RequiereExtensionDeWindows(ruta)
+                ? "está dañada o falta la extensión de Windows para este formato (Microsoft Store); también puedes convertirla a PNG o JPG"
+                : "el archivo está dañado o no es una imagen compatible");
+        }
     }
 
     private static ResultadoCarga Fallo(string ruta, string motivo) =>

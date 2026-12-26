@@ -78,6 +78,19 @@ public partial class VisorImagen : UserControl
         }));
     }
 
+    private void OnArrastrar(object sender, DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private async void OnSoltar(object sender, DragEventArgs e)
+    {
+        e.Handled = true;
+        if (_vm is not null && e.Data.GetData(DataFormats.FileDrop) is string[] rutas)
+            await _vm.AbrirRutasAsync(rutas);
+    }
+
     private void Conectar(VisorImagenViewModel? vm)
     {
         if (ReferenceEquals(vm, _vm)) return;
